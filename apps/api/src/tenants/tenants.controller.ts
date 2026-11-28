@@ -7,7 +7,7 @@ import {
   membershipSummarySchema,
 } from '@dokanflow/shared';
 import type { AuthContext } from '../auth/auth-context.js';
-import { CurrentAuth } from '../auth/decorators.js';
+import { CurrentAuth, DeniedForDemo } from '../auth/decorators.js';
 import { toOpenApiSchema } from '../common/openapi.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { TenantsService } from './tenants.service.js';
@@ -20,6 +20,7 @@ export class TenantsController {
 
   /** Creates another business owned by the current user. Switch to it with /auth/switch-tenant. */
   @Post()
+  @DeniedForDemo()
   @ApiBody({ schema: toOpenApiSchema(createTenantRequestSchema, 'input') })
   @ApiCreatedResponse({ schema: toOpenApiSchema(membershipSummarySchema) })
   create(

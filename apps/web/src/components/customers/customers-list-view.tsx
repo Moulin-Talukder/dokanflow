@@ -6,7 +6,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toQueryString } from '@/components/catalog/query-string';
+import { PlusIcon, SearchIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
+import { EmptyState } from '@/components/common/empty-state';
+import { FilterBar, FilterCheckbox, SearchInput } from '@/components/common/filters';
+import { ListSkeleton } from '@/components/common/loading';
+import { PageHeader, Section } from '@/components/common/page-header';
 import { Pagination } from '@/components/common/pagination';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Field, FormMessage } from '@/components/form/field';
 import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
@@ -51,22 +66,29 @@ export function CustomersListView() {
     return <FormMessage kind="error">{t('error.forbidden')}</FormMessage>;
   }
 
+  const filtered = search !== '' || includeArchived;
+
   return (
-    <div className="stack">
-      <div className="row space-between">
-        <h1>{t('customers.title')}</h1>
-        {can('customer:write') && !creating ? (
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              setCreating(true);
-            }}
-          >
-            {t('customers.new')}
-          </button>
-        ) : null}
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={t('customers.title')}
+        description={
+          customers.data ? t('customers.total', { total: customers.data.total }) : undefined
+        }
+        actions={
+          can('customer:write') && !creating ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
+              <PlusIcon aria-hidden />
+              {t('customers.new')}
+            </Button>
+          ) : undefined
+        }
+      />
       {creating ? (
         <NewCustomerForm
           onDone={() => {
@@ -74,83 +96,110 @@ export function CustomersListView() {
           }}
         />
       ) : null}
-      <div className="filters">
-        <div className="field">
-          <label htmlFor="customers-search">{t('customers.searchLabel')}</label>
-          <input
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <FilterBar>
+          <SearchInput
             id="customers-search"
-            type="search"
+            label={t('customers.searchLabel')}
             placeholder={t('customers.searchPlaceholder')}
+            className="sm:w-72"
             value={searchInput}
             onChange={(e) => {
               setSearchInput(e.target.value);
             }}
           />
-        </div>
-        <label className="checkbox">
-          <input
-            type="checkbox"
+          <FilterCheckbox
+            label={t('customers.includeArchived')}
             checked={includeArchived}
             onChange={(e) => {
               setIncludeArchived(e.target.checked);
               setPage(1);
             }}
-          />{' '}
-          {t('customers.includeArchived')}
-        </label>
-      </div>
+          />
+        </FilterBar>
 
-      {customers.isPending ? (
-        <p className="muted">{t('common.loading')}</p>
-      ) : customers.isError ? (
-        <FormMessage kind="error">{errorMessage(customers.error, t)}</FormMessage>
-      ) : customers.data.items.length === 0 ? (
-        <p className="muted">{t('customers.empty')}</p>
-      ) : (
-        <>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t('customers.col.name')}</th>
-                  <th scope="col">{t('customers.col.phone')}</th>
-                  <th scope="col" className="numeric">
+        {customers.isPending ? (
+          <ListSkeleton rows={8} />
+        ) : customers.isError ? (
+          <div className="p-4">
+            <FormMessage kind="error">{errorMessage(customers.error, t)}</FormMessage>
+          </div>
+        ) : customers.data.items.length === 0 ? (
+          <EmptyState icon={filtered ? SearchIcon : UsersIcon} title={t('customers.empty')} />
+        ) : (
+          <>
+            <Table>
+              <TableHeader className="bg-muted/50">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead scope="col" className="pl-4">
+                    {t('customers.col.name')}
+                  </TableHead>
+                  <TableHead scope="col" className="hidden sm:table-cell">
+                    {t('customers.col.phone')}
+                  </TableHead>
+                  <TableHead scope="col" className="hidden text-right md:table-cell">
                     {t('customers.col.limit')}
-                  </th>
-                  <th scope="col" className="numeric">
+                  </TableHead>
+                  <TableHead scope="col" className="pr-4 text-right">
                     {t('customers.col.balance')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {customers.data.items.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <Link href={`/app/customers/${c.id}`}>{c.name}</Link>{' '}
-                      {c.archived ? <span className="badge">{t('customers.archived')}</span> : null}
-                    </td>
-                    <td>{c.phone}</td>
-                    <td className="numeric">
+                  <TableRow key={c.id} className="group">
+                    <TableCell className="py-3 pl-4">
+                      <span className="flex items-center gap-3">
+                        <span
+                          aria-hidden
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+                        >
+                          {c.name
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((part) => part[0]?.toUpperCase() ?? '')
+                            .join('')}
+                        </span>
+                        <span className="min-w-0">
+                          <Link
+                            href={`/app/customers/${c.id}`}
+                            className="rounded-sm font-medium underline-offset-4 outline-none group-hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {c.name}
+                          </Link>{' '}
+                          {c.archived ? (
+                            <Badge variant="muted">{t('customers.archived')}</Badge>
+                          ) : null}
+                          <span className="block text-xs text-muted-foreground tabular-nums sm:hidden">
+                            {c.phone}
+                          </span>
+                        </span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                      {c.phone}
+                    </TableCell>
+                    <TableCell className="hidden text-right text-muted-foreground tabular-nums md:table-cell">
                       {c.creditLimitPoisha === null
                         ? t('customers.noLimit')
                         : formatPoisha(c.creditLimitPoisha)}
-                    </td>
-                    <td className="numeric">
+                    </TableCell>
+                    <TableCell className="pr-4 text-right">
                       <BalanceText poisha={c.balancePoisha} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={customers.data.page}
-            pageSize={customers.data.pageSize}
-            total={customers.data.total}
-            onPageChange={setPage}
-          />
-        </>
-      )}
+              </TableBody>
+            </Table>
+            <Pagination
+              page={customers.data.page}
+              pageSize={customers.data.pageSize}
+              total={customers.data.total}
+              onPageChange={setPage}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -178,10 +227,18 @@ function NewCustomerForm({ onDone }: { onDone: () => void }) {
   const errors = fieldErrors(create.error);
 
   return (
-    <section className="card stack">
-      <h2>{t('customers.newTitle')}</h2>
+    <Section
+      id="new-customer"
+      title={
+        <span className="flex items-center gap-2">
+          <UserPlusIcon className="size-4 text-primary" aria-hidden />
+          {t('customers.newTitle')}
+        </span>
+      }
+      className="animate-in duration-200 fade-in-0 slide-in-from-top-1"
+    >
       <form
-        className="stack"
+        className="grid gap-4 sm:grid-cols-2"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -242,17 +299,19 @@ function NewCustomerForm({ onDone }: { onDone: () => void }) {
           />
         ) : null}
         {create.isError && Object.keys(errors).length === 0 ? (
-          <FormMessage kind="error">{errorMessage(create.error, t)}</FormMessage>
+          <FormMessage kind="error" className="sm:col-span-2">
+            {errorMessage(create.error, t)}
+          </FormMessage>
         ) : null}
-        <div className="row">
-          <button type="submit" className="button" disabled={create.isPending}>
+        <div className="flex gap-2 sm:col-span-2">
+          <Button type="submit" disabled={create.isPending}>
             {t('common.save')}
-          </button>
-          <button type="button" className="button-link" onClick={onDone}>
+          </Button>
+          <Button type="button" variant="ghost" onClick={onDone}>
             {t('common.cancel')}
-          </button>
+          </Button>
         </div>
       </form>
-    </section>
+    </Section>
   );
 }

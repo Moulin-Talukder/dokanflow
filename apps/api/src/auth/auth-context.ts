@@ -9,6 +9,8 @@ export interface AuthContext {
   /** Refresh-token family of the current session. */
   sessionId: string;
   mustChangePassword: boolean;
+  /** The public demo account: see @DeniedForDemo(). */
+  isDemo: boolean;
 }
 
 // Express's typings merge this global interface into every Request.

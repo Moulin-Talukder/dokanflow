@@ -10,6 +10,7 @@ const session: Session = {
     email: 'rahim@example.com',
     phone: null,
     mustChangePassword: false,
+    isDemo: false,
   },
   tenant: { id: '0b6f1c8e-9a1d-4a53-8f0e-5e2b4d3c2a10', name: 'Rahim Store' },
   role: 'owner',

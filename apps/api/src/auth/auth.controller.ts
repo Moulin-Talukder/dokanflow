@@ -23,7 +23,12 @@ import type { AuthContext } from './auth-context.js';
 import { AuthService, type IssuedSession } from './auth.service.js';
 import { clientMeta } from './client-meta.js';
 import { CsrfGuard } from './csrf.guard.js';
-import { AllowWhilePasswordChangeRequired, CurrentAuth, Public } from './decorators.js';
+import {
+  AllowWhilePasswordChangeRequired,
+  CurrentAuth,
+  DeniedForDemo,
+  Public,
+} from './decorators.js';
 import {
   LEGACY_REFRESH_COOKIE_PATH,
   type RefreshCookie,
@@ -117,6 +122,7 @@ export class AuthController {
   @Post('change-password')
   @HttpCode(200)
   @AllowWhilePasswordChangeRequired()
+  @DeniedForDemo()
   @UseGuards(RateLimitGuard)
   @RateLimit('changePassword')
   @ApiBearerAuth()

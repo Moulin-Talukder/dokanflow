@@ -4,11 +4,16 @@ import { formatPoisha } from '@dokanflow/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import { FlaskConicalIcon, Loader2Icon } from 'lucide-react';
 import { FormMessage } from '@/components/form/field';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useT } from '@/i18n/i18n';
 import { ApiRequestError } from '@/lib/api-error';
 import { publicEnv } from '@/lib/env';
 import { errorMessage } from '@/lib/error-message';
+import { PayLayout } from './pay-layout';
 import { fetchPublicIntent } from './public-intent';
 
 const completeResponseSchema = z.object({
@@ -61,51 +66,63 @@ export function MockGatewayView({ tranId }: { tranId: string }) {
   }
 
   return (
-    <main className="container narrow stack">
-      <p className="badge badge-warning">{t('pay.mock.badge')}</p>
-      <h1>{t('pay.mock.title')}</h1>
+    <PayLayout>
+      <Badge variant="warning" className="gap-1.5">
+        <FlaskConicalIcon aria-hidden />
+        {t('pay.mock.badge')}
+      </Badge>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('pay.mock.title')}</h1>
       {intent.isPending ? (
-        <p className="muted">{t('common.loading')}</p>
+        <Skeleton className="h-56 rounded-xl" />
       ) : intent.isError ? (
         <FormMessage kind="error">{t('pay.notFound')}</FormMessage>
       ) : (
-        <section className="card stack">
-          <p>{t('pay.paying', { shop: intent.data.shopName, name: intent.data.customerName })}</p>
-          <p className="grand" data-testid="pay-amount">
+        <section className="space-y-5 rounded-xl border bg-card p-6 shadow-sm">
+          <p className="text-sm text-muted-foreground">
+            {t('pay.paying', { shop: intent.data.shopName, name: intent.data.customerName })}
+          </p>
+          <p
+            className="text-4xl font-semibold tracking-tight tabular-nums"
+            data-testid="pay-amount"
+          >
             {formatPoisha(intent.data.amountPoisha)}
           </p>
           {intent.data.status === 'succeeded' ? (
             <FormMessage kind="success">{t('pay.alreadyPaid')}</FormMessage>
           ) : (
-            <div className="row">
-              <button
+            <div className="space-y-2">
+              <Button
                 type="button"
-                className="button"
+                size="lg"
+                className="h-11 w-full"
                 disabled={busy}
                 onClick={() => void finish('success')}
               >
+                {busy ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
                 {t('pay.mock.pay')}
-              </button>
-              <button
-                type="button"
-                className="button-link"
-                disabled={busy}
-                onClick={() => void finish('fail')}
-              >
-                {t('pay.mock.fail')}
-              </button>
-              <button
-                type="button"
-                className="button-link"
-                disabled={busy}
-                onClick={() => void finish('cancel')}
-              >
-                {t('pay.mock.cancel')}
-              </button>
+              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void finish('fail')}
+                >
+                  {t('pay.mock.fail')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void finish('cancel')}
+                >
+                  {t('pay.mock.cancel')}
+                </Button>
+              </div>
             </div>
           )}
           {error ? <FormMessage kind="error">{error}</FormMessage> : null}
-          <p className="muted small">{t('pay.mock.note')}</p>
+          <p className="border-t pt-4 text-xs text-muted-foreground">{t('pay.mock.note')}</p>
         </section>
       )}
       {post ? (
@@ -115,6 +132,6 @@ export function MockGatewayView({ tranId }: { tranId: string }) {
           ))}
         </form>
       ) : null}
-    </main>
+    </PayLayout>
   );
 }

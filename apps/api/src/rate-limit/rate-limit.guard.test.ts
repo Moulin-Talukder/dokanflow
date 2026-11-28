@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import { Body, Controller, type INestApplication, Post, UseGuards } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { apiErrorSchema } from '@dokanflow/shared';
+import { apiErrorSchema, DEMO_ACCOUNT } from '@dokanflow/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testEnv } from '../auth/test-env.js';
@@ -83,6 +83,14 @@ describe('RateLimitGuard (HTTP)', () => {
     }
     await login('017 1234 5678').expect(429);
     expect(normalizeLoginIdentifier(' Owner@Shop.TEST ')).toBe('owner@shop.test');
+  });
+
+  it('does not count logins to the public demo account per identifier (per IP only)', async () => {
+    for (let i = 0; i < perIdentifier + 2; i++) {
+      await login(` ${DEMO_ACCOUNT.email.toUpperCase()} `).expect(201);
+    }
+    expect([...store.counts.keys()].some((key) => key.startsWith('rl:login:id:'))).toBe(false);
+    expect([...store.counts.keys()].some((key) => key.startsWith('rl:login:ip:'))).toBe(true);
   });
 
   it('limits a single IP across many identifiers', async () => {

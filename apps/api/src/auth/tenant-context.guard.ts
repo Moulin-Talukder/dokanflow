@@ -7,7 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { ApiHttpException } from '../common/api-http.exception.js';
-import { ALLOW_PASSWORD_CHANGE_REQUIRED } from './decorators.js';
+import { ALLOW_PASSWORD_CHANGE_REQUIRED, DENIED_FOR_DEMO } from './decorators.js';
 import { isPublic } from './jwt-auth.guard.js';
 import { MembershipLookup } from './membership.lookup.js';
 
@@ -53,6 +53,7 @@ export class TenantContextGuard implements CanActivate {
       role: found.role,
       sessionId: claims.sid,
       mustChangePassword: found.mustChangePassword,
+      isDemo: found.isDemo,
     };
 
     const allowed = this.reflector.getAllAndOverride<boolean | undefined>(
@@ -64,6 +65,18 @@ export class TenantContextGuard implements CanActivate {
         403,
         'PASSWORD_CHANGE_REQUIRED',
         'Change your temporary password to continue',
+      );
+    }
+
+    const deniedForDemo = this.reflector.getAllAndOverride<boolean | undefined>(DENIED_FOR_DEMO, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (found.isDemo && deniedForDemo === true) {
+      throw new ApiHttpException(
+        403,
+        'DEMO_ACCOUNT_RESTRICTED',
+        'The demo account cannot change passwords, staff or shops',
       );
     }
     return true;

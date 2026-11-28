@@ -2,15 +2,18 @@
 
 import { type RegisterRequest, registerRequestSchema } from '@dokanflow/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader2Icon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Field, FormMessage } from '@/components/form/field';
+import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { errorMessage } from '@/lib/error-message';
+import { AuthLayout } from './auth-layout';
 
 export function RegisterForm() {
   const t = useT();
@@ -34,9 +37,22 @@ export function RegisterForm() {
   });
 
   return (
-    <main className="container narrow">
-      <h1>{t('register.title')}</h1>
-      <form className="card stack" onSubmit={(event) => void onSubmit(event)} noValidate>
+    <AuthLayout
+      title={t('register.title')}
+      lead={t('register.lead')}
+      footer={
+        <>
+          {t('register.haveAccount')}{' '}
+          <Link
+            href="/login"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {t('register.loginLink')}
+          </Link>
+        </>
+      }
+    >
+      <form className="space-y-5" onSubmit={(event) => void onSubmit(event)} noValidate>
         {error ? <FormMessage kind="error">{error}</FormMessage> : null}
         <Field
           id="businessName"
@@ -69,13 +85,11 @@ export function RegisterForm() {
           error={translateMessage(t, errors.password?.message)}
           {...form.register('password')}
         />
-        <button type="submit" className="button" disabled={isSubmitting}>
+        <Button type="submit" size="lg" className="h-10 w-full" disabled={isSubmitting}>
+          {isSubmitting ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
           {isSubmitting ? t('common.loading') : t('register.submit')}
-        </button>
+        </Button>
       </form>
-      <p className="muted">
-        {t('register.haveAccount')} <Link href="/login">{t('register.loginLink')}</Link>
-      </p>
-    </main>
+    </AuthLayout>
   );
 }

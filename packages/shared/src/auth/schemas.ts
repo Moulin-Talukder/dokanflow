@@ -103,6 +103,8 @@ export const sessionSchema = z.object({
     email: z.string().nullable(),
     phone: z.string().nullable(),
     mustChangePassword: z.boolean(),
+    /** The public demo account (password, staff and new-shop changes are refused). */
+    isDemo: z.boolean(),
   }),
   tenant: z.object({ id: z.uuid(), name: z.string() }),
   role: membershipRoleSchema,

@@ -1,631 +1,214 @@
-:root {
-  --bg: #f7f7f5;
-  --fg: #1c1c1a;
-  --muted: #6b6b66;
-  --card: #ffffff;
-  --border: #e3e3de;
-  --up: #1f8f4e;
-  --down: #c2410c;
-  color-scheme: light dark;
+/*
+ * DokanFlow design system: brand tokens (OKLCH) for light and dark, mapped into
+ * Tailwind v4's theme so utilities like `bg-primary` and `text-muted-foreground`
+ * follow the active theme. Dark mode is the `.dark` class on <html> (next-themes).
+ * Components live in src/components/ui (shadcn/ui) and src/components/common.
+ */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* `.paper` keeps printable documents (invoices, statements) light in dark mode too. */
+:root,
+.paper {
+  --radius: 0.625rem;
+
+  /* Warm stone neutrals: calmer than cool grey, close to paper receipts. */
+  --background: oklch(0.985 0.003 85);
+  --foreground: oklch(0.22 0.012 70);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.012 70);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.012 70);
+
+  /* Dokan green: the brand and every primary action. 6.6:1 against white. */
+  --primary: oklch(0.48 0.105 162);
+  --primary-foreground: oklch(0.99 0.01 160);
+  --secondary: oklch(0.955 0.02 162);
+  --secondary-foreground: oklch(0.32 0.07 162);
+  --muted: oklch(0.962 0.005 85);
+  --muted-foreground: oklch(0.5 0.012 70);
+  --accent: oklch(0.955 0.012 120);
+  --accent-foreground: oklch(0.22 0.012 70);
+  --destructive: oklch(0.55 0.2 25);
+
+  /* Marigold for "needs attention" (low stock, dues); never for errors. */
+  --warning: oklch(0.8 0.15 75);
+  --warning-foreground: oklch(0.45 0.11 60);
+  --success: oklch(0.52 0.12 155);
+  /* Coral sun: the logo dot only, a quiet nod to the flag. */
+  --brand-coral: oklch(0.63 0.2 25);
+
+  --border: oklch(0.912 0.006 85);
+  /* Form controls get a darker edge than cards (about 3:1, WCAG 1.4.11). */
+  --input: oklch(0.67 0.01 80);
+  --ring: oklch(0.5 0.12 162);
+
+  --sidebar: oklch(0.975 0.004 85);
+  --sidebar-foreground: oklch(0.3 0.012 70);
+  --sidebar-primary: oklch(0.48 0.105 162);
+  --sidebar-primary-foreground: oklch(0.99 0.01 160);
+  --sidebar-accent: oklch(0.94 0.012 150);
+  --sidebar-accent-foreground: oklch(0.22 0.012 70);
+  --sidebar-border: oklch(0.912 0.006 85);
+  --sidebar-ring: oklch(0.5 0.12 162);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141413;
-    --fg: #ececea;
-    --muted: #9b9b95;
-    --card: #1e1e1c;
-    --border: #2f2f2c;
-    --up: #4ade80;
-    --down: #fb923c;
+.dark {
+  --background: oklch(0.17 0.008 70);
+  --foreground: oklch(0.95 0.005 85);
+  --card: oklch(0.205 0.008 70);
+  --card-foreground: oklch(0.95 0.005 85);
+  --popover: oklch(0.225 0.008 70);
+  --popover-foreground: oklch(0.95 0.005 85);
+
+  --primary: oklch(0.76 0.13 162);
+  --primary-foreground: oklch(0.2 0.04 162);
+  --secondary: oklch(0.28 0.035 162);
+  --secondary-foreground: oklch(0.9 0.05 162);
+  --muted: oklch(0.25 0.008 70);
+  --muted-foreground: oklch(0.72 0.01 80);
+  --accent: oklch(0.27 0.012 100);
+  --accent-foreground: oklch(0.95 0.005 85);
+  --destructive: oklch(0.68 0.19 22);
+
+  --warning: oklch(0.82 0.15 78);
+  --warning-foreground: oklch(0.86 0.13 80);
+  --success: oklch(0.76 0.13 158);
+  --brand-coral: oklch(0.7 0.18 25);
+
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(0.47 0.01 75);
+  --ring: oklch(0.76 0.13 162);
+
+  --sidebar: oklch(0.185 0.008 70);
+  --sidebar-foreground: oklch(0.88 0.006 85);
+  --sidebar-primary: oklch(0.76 0.13 162);
+  --sidebar-primary-foreground: oklch(0.2 0.04 162);
+  --sidebar-accent: oklch(0.26 0.02 150);
+  --sidebar-accent-foreground: oklch(0.95 0.005 85);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.76 0.13 162);
+}
+
+@theme inline {
+  /* Inter for Latin; Bangla glyphs fall through to Noto Sans Bengali per character. */
+  --font-sans: var(--font-inter), var(--font-noto-bengali), ui-sans-serif, system-ui, sans-serif;
+  --font-bangla: var(--font-noto-bengali), var(--font-inter), sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'JetBrains Mono', Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --color-brand-coral: var(--brand-coral);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
   }
-}
 
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  line-height: 1.5;
-}
-
-.container {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 3rem 1rem;
-}
-
-.lead {
-  color: var(--muted);
-}
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 1rem 1.25rem;
-}
-
-.card h2 {
-  margin-top: 0;
-  font-size: 1.1rem;
-}
-
-.checks {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.dot {
-  display: inline-block;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  margin-right: 0.5rem;
-}
-
-.dot-up {
-  background: var(--up);
-}
-
-.dot-down {
-  background: var(--down);
-}
-
-/* --- Forms, layout and app shell (Phase 2) --- */
-
-:root {
-  --accent: #1f6f4a;
-  --accent-fg: #ffffff;
-  --danger-bg: #fdecea;
-  --danger-fg: #8a1c11;
-  --success-bg: #e8f5ee;
-  --success-fg: #14532d;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --accent: #4ade80;
-    --accent-fg: #0b1f14;
-    --danger-bg: #3b1712;
-    --danger-fg: #fca5a5;
-    --success-bg: #12301f;
-    --success-fg: #86efac;
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
   }
-}
 
-.narrow {
-  max-width: 26rem;
-}
-
-.stack > * + * {
-  margin-top: 1rem;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-}
-
-.row.spread {
-  justify-content: space-between;
-}
-
-.stack-tight > * + * {
-  margin-top: 0.5rem;
-}
-
-.small {
-  font-size: 0.875rem;
-}
-
-.pos-split {
-  border: 1px solid var(--border, #d4d4d8);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  min-width: 0;
-}
-
-.pos-split legend {
-  font-weight: 600;
-  padding: 0 0.25rem;
-}
-
-.pos-split-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 0.5rem;
-}
-
-.pos-split input,
-.pos-customer input {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.balance-owed {
-  color: var(--danger-fg, #b91c1c);
-  font-weight: 600;
-}
-
-.balance-credit {
-  color: var(--success-fg, #15803d);
-  font-weight: 600;
-}
-
-.field label {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 0.25rem;
-}
-
-.field input,
-.field select,
-.shop-switcher select {
-  width: 100%;
-  font: inherit;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--bg);
-  color: var(--fg);
-}
-
-.field input[aria-invalid='true'] {
-  border-color: var(--danger-fg);
-}
-
-.hint {
-  margin: 0.25rem 0 0;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-.field-error {
-  margin: 0.25rem 0 0;
-  font-size: 0.875rem;
-  color: var(--danger-fg);
-}
-
-.form-message {
-  padding: 0.6rem 0.8rem;
-  border-radius: 0.5rem;
-}
-
-.form-message-error {
-  background: var(--danger-bg);
-  color: var(--danger-fg);
-}
-
-.form-message-success {
-  background: var(--success-bg);
-  color: var(--success-fg);
-}
-
-.button {
-  display: inline-block;
-  font: inherit;
-  font-weight: 600;
-  padding: 0.55rem 1rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: var(--accent);
-  color: var(--accent-fg);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.button:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.button-link {
-  font: inherit;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-a {
-  color: var(--accent);
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.app-header {
-  border-bottom: 1px solid var(--border);
-  background: var(--card);
-}
-
-.app-header-inner {
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 0.75rem 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.5rem;
-}
-
-.app-header nav {
-  display: flex;
-  gap: 1rem;
-}
-
-.app-header nav a[aria-current='page'] {
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.app-header-end {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.app-header ~ .container {
-  max-width: 60rem;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  text-align: left;
-  padding: 0.5rem;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-
-.inline-form {
-  max-width: 26rem;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-/* --- Catalogue and stock (Phase 3) --- */
-
-:root {
-  --warning-bg: #fff4e0;
-  --warning-fg: #7a4a00;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --warning-bg: #3a2a10;
-    --warning-fg: #fcd38a;
-  }
-}
-
-.space-between {
-  justify-content: space-between;
-}
-
-.align-start {
-  align-items: start;
-}
-
-.grid-2 {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 1rem;
-}
-
-.filters .field {
-  min-width: 14rem;
-  flex: 1;
-}
-
-.checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding-bottom: 0.6rem;
-}
-
-.alert {
-  padding: 0.6rem 0.8rem;
-  border-radius: 0.5rem;
-  background: var(--warning-bg);
-  color: var(--warning-fg);
-}
-
-.badge {
-  display: inline-block;
-  margin-left: 0.5rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--border);
-  color: var(--fg);
-  vertical-align: middle;
-}
-
-.badge-warning {
-  background: var(--warning-bg);
-  color: var(--warning-fg);
-}
-
-.numeric {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.stock-figure {
-  font-size: 1.4rem;
-  font-weight: 700;
-  margin: 0;
-}
-
-.label {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 0.25rem;
-}
-
-.static-value {
-  margin: 0;
-  padding: 0.55rem 0;
-}
-
-.narrow-wide {
-  max-width: 44rem;
-}
-
-.list {
-  margin: 0;
-  padding-left: 1.2rem;
-}
-
-.pagination {
-  justify-content: center;
-}
-
-.button-link:disabled {
-  color: var(--muted);
-  cursor: default;
-  text-decoration: none;
-}
-
-/* --- POS, sales and invoice (Phase 4) --- */
-
-.small {
-  font-size: 0.8rem;
-}
-
-.button-large {
-  font-size: 1.1rem;
-  padding: 0.8rem 1rem;
-  width: 100%;
-}
-
-.button-danger {
-  background: var(--danger-fg);
-  color: var(--card);
-}
-
-.pos {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr) minmax(16rem, 1fr);
-  align-items: start;
-}
-
-.app-header ~ .container:has(.pos) {
-  max-width: 90rem;
-}
-
-@media (max-width: 70rem) {
-  .pos {
-    grid-template-columns: 1fr;
-  }
-}
-
-.pos-results {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--card);
-  max-height: 22rem;
-  overflow-y: auto;
-}
-
-.pos-results li {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  padding: 0.5rem 0.7rem;
-  cursor: pointer;
-  border-bottom: 1px solid var(--border);
-}
-
-.pos-results li.active,
-.pos-results li:hover {
-  background: var(--success-bg);
-}
-
-.pos-input {
-  width: 7.5rem;
-  font: inherit;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  background: var(--bg);
-  color: var(--fg);
-}
-
-.pos-table tr.has-issue td {
-  background: var(--danger-bg);
-}
-
-.pos-change {
-  font-size: 1.3rem;
-  font-weight: 700;
-}
-
-.totals {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.3rem 1rem;
-  margin: 0;
-}
-
-.totals dt {
-  color: var(--muted);
-}
-
-.totals dd {
-  margin: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.totals .grand {
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: var(--fg);
-}
-
-.sale-lines {
-  margin-bottom: 1rem;
-}
-
-.invoice-toolbar {
-  margin-bottom: 1rem;
-}
-
-.button-link.active {
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.invoice {
-  background: #ffffff;
-  color: #111111;
-  padding: 1.5rem;
-  border: 1px solid var(--border);
-}
-
-.invoice-page.a4 .invoice {
-  max-width: 48rem;
-}
-
-.invoice-page.receipt .invoice {
-  max-width: 80mm;
-  padding: 0.6rem;
-  font-size: 0.8rem;
-}
-
-.invoice-page.receipt .invoice h1 {
-  font-size: 1.1rem;
-}
-
-.invoice-header {
-  text-align: center;
-  margin-bottom: 1rem;
-}
-
-.invoice-header h1 {
-  margin: 0 0 0.3rem;
-}
-
-.invoice .muted,
-.invoice .totals dt {
-  color: #555555;
-}
-
-.invoice th,
-.invoice td {
-  border-bottom: 1px dashed #bbbbbb;
-  padding: 0.3rem 0.2rem;
-}
-
-.invoice .totals .grand {
-  color: #111111;
-}
-
-.invoice-footer {
-  text-align: center;
-  margin-top: 1rem;
-}
-
-.voided-stamp {
-  display: inline-block;
-  border: 3px solid #b91c1c;
-  color: #b91c1c;
-  font-weight: 800;
-  letter-spacing: 0.2em;
-  padding: 0.2rem 0.8rem;
-  transform: rotate(-4deg);
-}
-
-@media print {
-  .app-header,
-  .no-print {
-    display: none !important;
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
-    background: #ffffff;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11';
+    -webkit-font-smoothing: antialiased;
   }
 
-  .app-header ~ .container {
-    max-width: none;
-    padding: 0;
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 25%, transparent);
+  }
+
+  /* Native date and number inputs follow the theme too. */
+  input[type='date']::-webkit-calendar-picker-indicator {
+    opacity: 0.6;
+  }
+}
+
+/* Motion stays subtle and disappears entirely for people who ask for less of it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Printing (invoices, receipts, statements). App chrome carries `print:hidden`;
+ * the page size comes from an @page rule rendered by each printable view. Paper is
+ * always light, whatever the screen theme.
+ */
+@media print {
+  html,
+  html.dark {
+    color-scheme: light;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
   }
 
   .invoice {
-    border: 0;
-    padding: 0;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
     max-width: none !important;
+    width: 100% !important;
+  }
+
+  .invoice tr,
+  .invoice li {
+    break-inside: avoid;
   }
 }

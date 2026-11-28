@@ -10,7 +10,10 @@ import {
 } from '@dokanflow/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
-import { Field } from '@/components/form/field';
+import { Field, FieldHint } from '@/components/form/field';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
 import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
 import { type ProductFormInput, productFormSchema } from './product-form-schema';
@@ -57,7 +60,7 @@ export function ProductForm({
 
   return (
     <form
-      className="stack"
+      className="space-y-5"
       noValidate
       onSubmit={(event) =>
         void form.handleSubmit(async (values) => {
@@ -71,7 +74,7 @@ export function ProductForm({
         error={field('name')}
         {...form.register('name')}
       />
-      <div className="grid-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <Field
           id="product-sku"
           label={t('product.form.sku')}
@@ -88,40 +91,46 @@ export function ProductForm({
           {...form.register('barcode')}
         />
       </div>
-      <div className="grid-2">
-        <div className="field">
-          <label htmlFor="product-category">{t('product.form.category')}</label>
-          <select id="product-category" {...form.register('categoryId')}>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Label htmlFor="product-category">{t('product.form.category')}</Label>
+          <NativeSelect
+            id="product-category"
+            className="[&_select]:h-10"
+            {...form.register('categoryId')}
+          >
             <option value="">{t('common.none')}</option>
             {categories.data?.items.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         {product?.unitLocked ? (
           // Locked: shown as text; the value still submits through the hidden input.
-          <div className="field">
-            <span className="label">{t('product.form.unit')}</span>
-            <p className="static-value">{t(`unit.${product.unit}`)}</p>
+          <div className="grid gap-2">
+            <span className="text-sm leading-none font-medium">{t('product.form.unit')}</span>
+            <p className="flex h-10 items-center rounded-md border border-dashed bg-muted/40 px-3 text-sm">
+              {t(`unit.${product.unit}`)}
+            </p>
             <input type="hidden" {...form.register('unit')} />
-            <p className="hint">{t('product.form.unitLocked')}</p>
+            <FieldHint id="product-unit" hint={t('product.form.unitLocked')} />
           </div>
         ) : (
-          <div className="field">
-            <label htmlFor="product-unit">{t('product.form.unit')}</label>
-            <select id="product-unit" {...form.register('unit')}>
+          <div className="grid gap-2">
+            <Label htmlFor="product-unit">{t('product.form.unit')}</Label>
+            <NativeSelect id="product-unit" className="[&_select]:h-10" {...form.register('unit')}>
               {productUnitSchema.options.map((u) => (
                 <option key={u} value={u}>
                   {t(`unit.${u}`)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         )}
       </div>
-      <div className="grid-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <Field
           id="product-price"
           label={t('product.form.price', { per })}
@@ -137,7 +146,7 @@ export function ProductForm({
           {...form.register('cost')}
         />
       </div>
-      <div className="grid-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <Field
           id="product-vat"
           label={t('product.form.vat')}
@@ -155,9 +164,11 @@ export function ProductForm({
           {...form.register('threshold')}
         />
       </div>
-      <button type="submit" className="button" disabled={isSubmitting || disabled}>
-        {submitLabel}
-      </button>
+      <div className="flex justify-end border-t pt-5">
+        <Button type="submit" size="lg" disabled={isSubmitting || disabled}>
+          {submitLabel}
+        </Button>
+      </div>
     </form>
   );
 }

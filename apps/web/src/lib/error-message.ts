@@ -20,6 +20,7 @@ export function errorMessage(
     if (byErrorCode) return t(byErrorCode);
     const specific = byStatus[error.status];
     if (specific) return t(specific);
+    if (code === 'DEMO_ACCOUNT_RESTRICTED') return t('demo.restricted');
     if (error.status === 401) return t('error.sessionExpired');
     if (error.status === 403) return t('error.forbidden');
     if (error.status < 500 && error.body) return error.body.error.message;

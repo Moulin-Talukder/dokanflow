@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -30,26 +31,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   // undefined = not known yet (initial silent refresh in progress).
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+
+  // Cached data belongs to one user in one shop; drop it when either changes. This
+  // runs before the new session renders (not in an effect afterwards): clearing after
+  // the pages mounted would orphan their in-flight queries and leave them loading.
+  const scope = useRef<string | null>(null);
+  const applySession = useCallback(
+    (next: Session | null) => {
+      const nextScope = next ? `${next.user.id}:${next.tenant.id}` : null;
+      if (nextScope !== scope.current) {
+        queryClient.clear();
+        scope.current = nextScope;
+      }
+      setSession(next);
+    },
+    [queryClient],
+  );
   const [client] = useState(
-    () => new AuthClient({ baseUrl: publicEnv.NEXT_PUBLIC_API_URL, onSessionChange: setSession }),
+    () => new AuthClient({ baseUrl: publicEnv.NEXT_PUBLIC_API_URL, onSessionChange: applySession }),
   );
 
   // Restore the session from the refresh cookie on page load.
   useEffect(() => {
     client.refresh().catch(() => {
-      setSession(null);
+      applySession(null);
     });
-  }, [client]);
-
-  // Cached data belongs to one user in one shop; drop it when either changes.
-  const scope = session ? `${session.user.id}:${session.tenant.id}` : null;
-  const previousScope = useRef(scope);
-  useEffect(() => {
-    if (previousScope.current !== scope) {
-      queryClient.clear();
-      previousScope.current = scope;
-    }
-  }, [scope, queryClient]);
+  }, [client, applySession]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

@@ -6,11 +6,16 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { Loader2Icon } from 'lucide-react';
+import Link from 'next/link';
 import { Field, FormMessage } from '@/components/form/field';
+import { LogoMark } from '@/components/brand/logo';
+import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { errorMessage, fieldErrors } from '@/lib/error-message';
+import { AuthLayout } from './auth-layout';
 
 /** The shared request schema plus a confirmation field that never leaves the browser. */
 const formSchema = changePasswordRequestSchema
@@ -51,16 +56,37 @@ export function ChangePasswordForm() {
   });
 
   if (status !== 'authenticated') {
-    return <main className="container narrow muted">{t('common.loading')}</main>;
+    return (
+      <main className="flex min-h-dvh items-center justify-center" role="status">
+        <LogoMark className="size-10 animate-pulse" />
+        <span className="sr-only">{t('common.loading')}</span>
+      </main>
+    );
+  }
+
+  // The public demo account keeps its password, so visitors cannot lock each other out.
+  if (session?.user.isDemo) {
+    return (
+      <AuthLayout title={t('changePassword.title')}>
+        <FormMessage kind="error">{t('demo.restricted')}</FormMessage>
+        <Button asChild variant="outline" className="mt-4 w-full">
+          <Link href="/app">{t('common.back')}</Link>
+        </Button>
+      </AuthLayout>
+    );
   }
 
   return (
-    <main className="container narrow">
-      <h1>{t('changePassword.title')}</h1>
+    <AuthLayout
+      title={t('changePassword.title')}
+      lead={session?.user.mustChangePassword ? undefined : t('changePassword.lead')}
+    >
       {session?.user.mustChangePassword ? (
-        <FormMessage kind="error">{t('changePassword.required')}</FormMessage>
+        <FormMessage kind="error" className="mb-5">
+          {t('changePassword.required')}
+        </FormMessage>
       ) : null}
-      <form className="card stack" onSubmit={(event) => void onSubmit(event)} noValidate>
+      <form className="space-y-5" onSubmit={(event) => void onSubmit(event)} noValidate>
         {error ? <FormMessage kind="error">{error}</FormMessage> : null}
         <Field
           id="currentPassword"
@@ -90,10 +116,11 @@ export function ChangePasswordForm() {
           error={translateMessage(t, errors.confirmPassword?.message)}
           {...form.register('confirmPassword')}
         />
-        <button type="submit" className="button" disabled={isSubmitting}>
+        <Button type="submit" size="lg" className="h-10 w-full" disabled={isSubmitting}>
+          {isSubmitting ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
           {isSubmitting ? t('common.loading') : t('changePassword.submit')}
-        </button>
+        </Button>
       </form>
-    </main>
+    </AuthLayout>
   );
 }

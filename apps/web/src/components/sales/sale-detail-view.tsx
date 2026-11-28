@@ -8,7 +8,12 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { formatDateTime } from '@/components/catalog/format';
 import { catalogKey } from '@/components/catalog/use-catalog';
+import { BanIcon, PrinterIcon, UserRoundIcon } from 'lucide-react';
+import { PageSkeleton } from '@/components/common/loading';
+import { PageHeader, Section } from '@/components/common/page-header';
 import { Field, FormMessage } from '@/components/form/field';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
 import { useAuth } from '@/lib/auth/auth-provider';
@@ -25,51 +30,72 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
   // Kept here, not in the form: a successful void unmounts the form.
   const [voidMessage, setVoidMessage] = useState<Message>(null);
 
-  if (sale.isPending) return <p className="muted">{t('common.loading')}</p>;
+  if (sale.isPending) return <PageSkeleton />;
   if (sale.isError) {
     return (
-      <div className="stack">
+      <div className="space-y-4">
+        <PageHeader
+          title={t('sales.title')}
+          back={{ href: '/app/sales', label: t('common.back') }}
+        />
         <FormMessage kind="error">
           {isNotFound(sale.error) ? t('sale.notFound') : errorMessage(sale.error, t)}
         </FormMessage>
-        <Link href="/app/sales">{t('common.back')}</Link>
       </div>
     );
   }
   const s = sale.data;
 
   return (
-    <div className="stack narrow-wide">
-      <p>
-        <Link href="/app/sales">{t('common.back')}</Link>
-      </p>
-      <div className="row space-between">
-        <h1>
-          {s.invoiceNumber}{' '}
-          {s.status === 'voided' ? (
-            <span className="badge badge-warning">{t('sales.status.voided')}</span>
-          ) : null}
-        </h1>
-        <Link className="button" href={`/app/sales/${s.id}/invoice`}>
-          {t('pos.printInvoice')}
-        </Link>
-      </div>
-      <p className="muted">
-        {formatDateTime(s.createdAt)} · {t('sale.cashier', { name: s.cashier.name })}
-      </p>
+    <div className="max-w-4xl space-y-5">
+      <PageHeader
+        back={{ href: '/app/sales', label: t('sales.title') }}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="font-mono">{s.invoiceNumber}</span>
+            {s.status === 'voided' ? (
+              <Badge variant="danger">{t('sales.status.voided')}</Badge>
+            ) : (
+              <Badge variant="success">{t('sales.status.completed')}</Badge>
+            )}
+          </span>
+        }
+        description={
+          <>
+            {formatDateTime(s.createdAt)} · {t('sale.cashier', { name: s.cashier.name })}
+          </>
+        }
+        actions={
+          <Button asChild>
+            <Link href={`/app/sales/${s.id}/invoice`}>
+              <PrinterIcon aria-hidden />
+              {t('pos.printInvoice')}
+            </Link>
+          </Button>
+        }
+      />
       {voidMessage ? <FormMessage kind={voidMessage.kind}>{voidMessage.text}</FormMessage> : null}
       {s.customer ? (
-        <p>
+        <p className="flex items-center gap-2 text-sm">
+          <UserRoundIcon className="size-4 text-muted-foreground" aria-hidden />
           {t('sale.customer')}:{' '}
           {can('customer:read') ? (
-            <Link href={`/app/customers/${s.customer.id}`}>{s.customer.name}</Link>
+            <Link
+              href={`/app/customers/${s.customer.id}`}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {s.customer.name}
+            </Link>
           ) : (
             s.customer.name
           )}
         </p>
       ) : null}
       {s.creditOverride ? (
-        <p className="alert" role="status">
+        <p
+          className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm"
+          role="status"
+        >
           {t('sale.creditOverride', {
             name: s.creditOverride.by.name,
             reason: s.creditOverride.reason,
@@ -77,7 +103,10 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
         </p>
       ) : null}
       {s.void ? (
-        <p className="alert" role="status">
+        <p
+          className="rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-2.5 text-sm"
+          role="status"
+        >
           {t('sale.voidedNotice', {
             date: formatDateTime(s.void.at),
             name: s.void.by.name,
@@ -85,9 +114,9 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
           })}
         </p>
       ) : null}
-      <section className="card">
+      <Section>
         <SaleLines sale={s} />
-      </section>
+      </Section>
       {s.status === 'completed' && can('sale:void') ? (
         <VoidForm saleId={s.id} due={s.duePoisha} onMessage={setVoidMessage} />
       ) : null}
@@ -127,12 +156,24 @@ function VoidForm({
   });
 
   return (
-    <section className="card stack">
-      <h2>{t('sale.void.title')}</h2>
-      <p className="muted">{t('sale.void.hint')}</p>
-      {due > 0 ? <p className="muted">{t('sale.void.dueHint')}</p> : null}
+    <Section
+      id="void-sale"
+      title={
+        <span className="flex items-center gap-2">
+          <BanIcon className="size-4 text-destructive" aria-hidden />
+          {t('sale.void.title')}
+        </span>
+      }
+      description={
+        <>
+          <span className="block">{t('sale.void.hint')}</span>
+          {due > 0 ? <span className="mt-1 block">{t('sale.void.dueHint')}</span> : null}
+        </>
+      }
+      className="border-destructive/25"
+    >
       <form
-        className="stack"
+        className="flex flex-col gap-3 sm:flex-row sm:items-start"
         noValidate
         onSubmit={(event) =>
           void form.handleSubmit((values) => {
@@ -144,13 +185,19 @@ function VoidForm({
         <Field
           id="void-reason"
           label={t('sale.void.reason')}
+          wrapperClassName="flex-1"
           error={translateMessage(t, form.formState.errors.reason?.message)}
           {...form.register('reason')}
         />
-        <button type="submit" className="button button-danger" disabled={mutation.isPending}>
+        <Button
+          type="submit"
+          variant="destructive"
+          className="h-10 sm:mt-[1.375rem]"
+          disabled={mutation.isPending}
+        >
           {t('sale.void.submit')}
-        </button>
+        </Button>
       </form>
-    </section>
+    </Section>
   );
 }

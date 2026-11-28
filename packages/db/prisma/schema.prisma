@@ -60,6 +60,8 @@ model User {
   /// Informational only. Revocation uses auth_sessions, not timestamps (no clock-skew issues).
   passwordChangedAt  DateTime   @default(now()) @map("password_changed_at") @db.Timestamptz(3)
   status             UserStatus @default(active)
+  /// Public demo account: password, staff and new-shop changes are refused (set by the demo seed only).
+  isDemo             Boolean    @default(false) @map("is_demo")
   /// Set when an owner created this account as staff; only that shop may reset its password.
   /// Cleared when the person creates their own business (the account is then self-managed).
   managedByTenantId  String?    @map("managed_by_tenant_id") @db.Uuid

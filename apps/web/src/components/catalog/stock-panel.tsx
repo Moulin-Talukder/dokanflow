@@ -13,7 +13,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { HistoryIcon, MinusCircleIcon, PlusCircleIcon } from 'lucide-react';
+import { ListSkeleton } from '@/components/common/loading';
+import { Section } from '@/components/common/page-header';
 import { Pagination } from '@/components/common/pagination';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Field, FormMessage } from '@/components/form/field';
 import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
@@ -21,6 +34,7 @@ import { useAuth } from '@/lib/auth/auth-provider';
 import { errorMessage } from '@/lib/error-message';
 import { formatDateTime, formatQuantity, formatSignedQuantity } from './format';
 import { catalogKey } from './use-catalog';
+import { cn } from '@/lib/utils';
 
 type Message = { kind: 'error' | 'success'; text: string } | null;
 
@@ -42,31 +56,38 @@ export function StockPanel({ product }: { product: Product }) {
   const editable = can('stock:write') && !product.archived;
 
   return (
-    <section className="card stack">
-      <h2>{t('stock.title')}</h2>
-      <p className="stock-figure">
-        {t('stock.current', {
-          quantity: formatDisplayQuantity(product.stockQuantity, product.unit),
-          unit: unitLabel,
-        })}
-      </p>
-      {product.isLowStock && product.lowStockThreshold !== null ? (
-        <p className="alert" role="status">
-          {t('stock.lowNotice', {
-            threshold: formatDisplayQuantity(product.lowStockThreshold, product.unit),
-            unit: unitLabel,
-          })}
-        </p>
-      ) : null}
-      {product.archived ? <p className="muted">{t('product.archivedNotice')}</p> : null}
-      {editable ? (
-        <div className="grid-2 align-start">
-          <StockInForm product={product} />
-          <AdjustForm product={product} />
-        </div>
-      ) : null}
-      <MovementHistory product={product} />
-    </section>
+    <Section
+      id="stock"
+      title={t('stock.title')}
+      description={t('stock.current', {
+        quantity: formatDisplayQuantity(product.stockQuantity, product.unit),
+        unit: unitLabel,
+      })}
+    >
+      <div className="space-y-5">
+        {product.isLowStock && product.lowStockThreshold !== null ? (
+          <p
+            className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm"
+            role="status"
+          >
+            {t('stock.lowNotice', {
+              threshold: formatDisplayQuantity(product.lowStockThreshold, product.unit),
+              unit: unitLabel,
+            })}
+          </p>
+        ) : null}
+        {product.archived ? (
+          <p className="text-sm text-muted-foreground">{t('product.archivedNotice')}</p>
+        ) : null}
+        {editable ? (
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            <StockInForm product={product} />
+            <AdjustForm product={product} />
+          </div>
+        ) : null}
+        <MovementHistory product={product} />
+      </div>
+    </Section>
   );
 }
 
@@ -123,7 +144,7 @@ function StockInForm({ product }: { product: Product }) {
 
   return (
     <form
-      className="stack"
+      className="space-y-4 rounded-lg border bg-muted/30 p-4"
       noValidate
       onSubmit={(event) =>
         void form.handleSubmit((values) => {
@@ -132,7 +153,10 @@ function StockInForm({ product }: { product: Product }) {
         })(event)
       }
     >
-      <h3>{t('stock.in.title')}</h3>
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <PlusCircleIcon className="size-4 text-success" aria-hidden />
+        {t('stock.in.title')}
+      </h3>
       <Field
         id="stock-in-quantity"
         label={t('stock.in.quantity', { unit: unitLabel })}
@@ -147,9 +171,9 @@ function StockInForm({ product }: { product: Product }) {
         {...form.register('note')}
       />
       {message ? <FormMessage kind={message.kind}>{message.text}</FormMessage> : null}
-      <button type="submit" className="button" disabled={mutation.isPending}>
+      <Button type="submit" disabled={mutation.isPending}>
         {t('stock.in.submit')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -206,7 +230,7 @@ function AdjustForm({ product }: { product: Product }) {
 
   return (
     <form
-      className="stack"
+      className="space-y-4 rounded-lg border bg-muted/30 p-4"
       noValidate
       onSubmit={(event) =>
         void form.handleSubmit((values) => {
@@ -215,7 +239,10 @@ function AdjustForm({ product }: { product: Product }) {
         })(event)
       }
     >
-      <h3>{t('stock.adjust.title')}</h3>
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <MinusCircleIcon className="size-4 text-warning-foreground" aria-hidden />
+        {t('stock.adjust.title')}
+      </h3>
       <Field
         id="stock-adjust-delta"
         label={t('stock.adjust.delta', { unit: unitLabel })}
@@ -231,9 +258,9 @@ function AdjustForm({ product }: { product: Product }) {
         {...form.register('reason')}
       />
       {message ? <FormMessage kind={message.kind}>{message.text}</FormMessage> : null}
-      <button type="submit" className="button" disabled={mutation.isPending}>
+      <Button type="submit" variant="outline" className="bg-card" disabled={mutation.isPending}>
         {t('stock.adjust.submit')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -256,56 +283,82 @@ function MovementHistory({ product }: { product: Product }) {
   });
 
   return (
-    <div className="stack">
-      <h3>{t('stock.history.title')}</h3>
-      {history.isPending ? (
-        <p className="muted">{t('common.loading')}</p>
-      ) : history.isError ? (
-        <FormMessage kind="error">{errorMessage(history.error, t)}</FormMessage>
-      ) : history.data.items.length === 0 ? (
-        <p className="muted">{t('stock.history.empty')}</p>
-      ) : (
-        <>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t('stock.history.when')}</th>
-                  <th scope="col">{t('stock.history.type')}</th>
-                  <th scope="col" className="numeric">
-                    {t('stock.history.change')}
-                  </th>
-                  <th scope="col" className="numeric">
-                    {t('stock.history.after')}
-                  </th>
-                  <th scope="col">{t('stock.history.by')}</th>
-                  <th scope="col">{t('stock.history.reason')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.data.items.map((m) => (
-                  <tr key={m.id}>
-                    <td>{formatDateTime(m.createdAt)}</td>
-                    <td>{t(`stock.type.${m.type}`)}</td>
-                    <td className="numeric">
-                      {formatSignedQuantity(t, m.quantityDelta, product.unit)}
-                    </td>
-                    <td className="numeric">{formatQuantity(t, m.quantityAfter, product.unit)}</td>
-                    <td>{m.actor.name}</td>
-                    <td>{m.reason ?? ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <div className="space-y-3">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <HistoryIcon className="size-4 text-muted-foreground" aria-hidden />
+        {t('stock.history.title')}
+      </h3>
+      <div className="overflow-hidden rounded-lg border">
+        {history.isPending ? (
+          <ListSkeleton rows={4} />
+        ) : history.isError ? (
+          <div className="p-4">
+            <FormMessage kind="error">{errorMessage(history.error, t)}</FormMessage>
           </div>
-          <Pagination
-            page={history.data.page}
-            pageSize={history.data.pageSize}
-            total={history.data.total}
-            onPageChange={setPage}
-          />
-        </>
-      )}
+        ) : history.data.items.length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+            {t('stock.history.empty')}
+          </p>
+        ) : (
+          <>
+            <Table>
+              <TableHeader className="bg-muted/50">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead scope="col" className="pl-4">
+                    {t('stock.history.when')}
+                  </TableHead>
+                  <TableHead scope="col">{t('stock.history.type')}</TableHead>
+                  <TableHead scope="col" className="text-right">
+                    {t('stock.history.change')}
+                  </TableHead>
+                  <TableHead scope="col" className="text-right">
+                    {t('stock.history.after')}
+                  </TableHead>
+                  <TableHead scope="col" className="hidden md:table-cell">
+                    {t('stock.history.by')}
+                  </TableHead>
+                  <TableHead scope="col" className="hidden pr-4 lg:table-cell">
+                    {t('stock.history.reason')}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {history.data.items.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell className="pl-4 text-muted-foreground tabular-nums">
+                      {formatDateTime(m.createdAt)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{t(`stock.type.${m.type}`)}</Badge>
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        'text-right font-medium tabular-nums',
+                        m.quantityDelta > 0 ? 'text-success' : 'text-destructive',
+                      )}
+                    >
+                      {formatSignedQuantity(t, m.quantityDelta, product.unit)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatQuantity(t, m.quantityAfter, product.unit)}
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">{m.actor.name}</TableCell>
+                    <TableCell className="hidden max-w-56 truncate pr-4 text-muted-foreground lg:table-cell">
+                      {m.reason ?? ''}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <Pagination
+              page={history.data.page}
+              pageSize={history.data.pageSize}
+              total={history.data.total}
+              onPageChange={setPage}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }

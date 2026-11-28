@@ -2,9 +2,9 @@
 
 import { productSchema } from '@dokanflow/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { PageHeader, Section } from '@/components/common/page-header';
 import { FormMessage } from '@/components/form/field';
 import { useT } from '@/i18n/i18n';
 import { useAuth } from '@/lib/auth/auth-provider';
@@ -24,13 +24,13 @@ export function ProductNewView() {
   }
 
   return (
-    <div className="stack narrow-wide">
-      <p>
-        <Link href="/app/products">{t('common.back')}</Link>
-      </p>
-      <h1>{t('product.newTitle')}</h1>
+    <div className="max-w-3xl space-y-4">
+      <PageHeader
+        title={t('product.newTitle')}
+        back={{ href: '/app/products', label: t('nav.products') }}
+      />
       {error ? <FormMessage kind="error">{error}</FormMessage> : null}
-      <section className="card">
+      <Section>
         <ProductForm
           submitLabel={t('product.form.create')}
           onSubmit={async (values) => {
@@ -47,7 +47,7 @@ export function ProductNewView() {
             }
           }}
         />
-      </section>
+      </Section>
     </div>
   );
 }

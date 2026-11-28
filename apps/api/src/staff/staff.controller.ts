@@ -26,7 +26,7 @@ import {
   staffMemberSchema,
 } from '@dokanflow/shared';
 import type { AuthContext } from '../auth/auth-context.js';
-import { CurrentAuth, RequirePermission } from '../auth/decorators.js';
+import { CurrentAuth, DeniedForDemo, RequirePermission } from '../auth/decorators.js';
 import { toOpenApiSchema } from '../common/openapi.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { RateLimit, RateLimitGuard } from '../rate-limit/rate-limit.guard.js';
@@ -47,6 +47,7 @@ export class StaffController {
 
   @Post()
   @RequirePermission('staff:create')
+  @DeniedForDemo()
   @ApiBody({ schema: toOpenApiSchema(createStaffRequestSchema, 'input') })
   @ApiCreatedResponse({ schema: toOpenApiSchema(staffMemberSchema) })
   create(
@@ -59,6 +60,7 @@ export class StaffController {
   @Post(':userId/reset-password')
   @HttpCode(204)
   @RequirePermission('staff:reset-password')
+  @DeniedForDemo()
   @UseGuards(RateLimitGuard)
   @RateLimit('staffResetPassword')
   @ApiBody({ schema: toOpenApiSchema(resetStaffPasswordRequestSchema, 'input') })

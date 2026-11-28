@@ -16,7 +16,34 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { formatDateTime } from '@/components/catalog/format';
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  FileTextIcon,
+  HandCoinsIcon,
+  LinkIcon,
+  MapPinIcon,
+  PencilIcon,
+  PhoneIcon,
+  ShieldCheckIcon,
+  WalletIcon,
+} from 'lucide-react';
+import { ListSkeleton, PageSkeleton } from '@/components/common/loading';
+import { PageHeader, Section } from '@/components/common/page-header';
 import { Pagination } from '@/components/common/pagination';
+import { StatCard } from '@/components/common/stat-card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Field, FormMessage } from '@/components/form/field';
 import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
@@ -36,58 +63,90 @@ export function CustomerDetailView({ customerId }: { customerId: string }) {
   const customer = useCustomer(customerId);
   const [message, setMessage] = useState<Message>(null);
 
-  if (customer.isPending) return <p className="muted">{t('common.loading')}</p>;
+  if (customer.isPending) return <PageSkeleton />;
   if (customer.isError) {
     return (
-      <div className="stack">
+      <div className="space-y-4">
+        <PageHeader
+          title={t('customers.title')}
+          back={{ href: '/app/customers', label: t('common.back') }}
+        />
         <FormMessage kind="error">
           {isNotFound(customer.error) ? t('customers.notFound') : errorMessage(customer.error, t)}
         </FormMessage>
-        <Link href="/app/customers">{t('common.back')}</Link>
       </div>
     );
   }
   const c = customer.data;
 
   return (
-    <div className="stack narrow-wide">
-      <p>
-        <Link href="/app/customers">{t('common.back')}</Link>
-      </p>
-      <div className="row space-between">
-        <h1>
-          {c.name} {c.archived ? <span className="badge">{t('customers.archived')}</span> : null}
-        </h1>
-        <Link className="button" href={`/app/customers/${c.id}/statement`}>
-          {t('customers.statement')}
-        </Link>
+    <div className="space-y-6">
+      <PageHeader
+        back={{ href: '/app/customers', label: t('customers.title') }}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {c.name}
+            {c.archived ? <Badge variant="muted">{t('customers.archived')}</Badge> : null}
+          </span>
+        }
+        description={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <PhoneIcon className="size-3.5" aria-hidden />
+              {c.phone}
+            </span>
+            {c.address ? (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPinIcon className="size-3.5" aria-hidden />
+                {c.address}
+              </span>
+            ) : null}
+          </span>
+        }
+        actions={
+          <Button asChild variant="outline">
+            <Link href={`/app/customers/${c.id}/statement`}>
+              <FileTextIcon aria-hidden />
+              {t('customers.statement')}
+            </Link>
+          </Button>
+        }
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <StatCard
+          icon={WalletIcon}
+          label={t('customers.balance')}
+          tone={c.balancePoisha > 0 ? 'warning' : 'success'}
+          value={<BalanceText poisha={c.balancePoisha} className="text-2xl" />}
+          testId="customer-balance"
+        />
+        <StatCard
+          icon={ShieldCheckIcon}
+          label={t('customers.field.creditLimit')}
+          value={
+            c.creditLimitPoisha === null
+              ? t('customers.noLimit')
+              : formatPoisha(c.creditLimitPoisha)
+          }
+        />
       </div>
-      <p className="muted">
-        {c.phone}
-        {c.address ? ` · ${c.address}` : ''}
-      </p>
-      <dl className="totals">
-        <dt className="grand">{t('customers.balance')}</dt>
-        <dd className="grand" data-testid="customer-balance">
-          <BalanceText poisha={c.balancePoisha} />
-        </dd>
-        <dt>{t('customers.field.creditLimit')}</dt>
-        <dd>
-          {c.creditLimitPoisha === null
-            ? t('customers.noLimit')
-            : formatPoisha(c.creditLimitPoisha)}
-        </dd>
-      </dl>
       {message ? <FormMessage kind={message.kind}>{message.text}</FormMessage> : null}
-      {can('due:collect') && c.balancePoisha > 0 ? (
-        <CollectForm customer={c} onMessage={setMessage} />
-      ) : null}
-      {can('due:collect') ? <PaymentLinks customer={c} /> : null}
-      <section className="card stack">
-        <h2>{t('customers.ledger')}</h2>
-        <CustomerLedger customerId={c.id} />
-      </section>
-      {can('customer:write') ? <EditCustomer customer={c} onMessage={setMessage} /> : null}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Section
+          id="ledger"
+          title={t('customers.ledger')}
+          className="p-0 sm:p-0 [&>div:first-child]:px-5 [&>div:first-child]:pt-5"
+        >
+          <CustomerLedger customerId={c.id} />
+        </Section>
+        <div className="space-y-6">
+          {can('due:collect') && c.balancePoisha > 0 ? (
+            <CollectForm customer={c} onMessage={setMessage} />
+          ) : null}
+          {can('due:collect') ? <PaymentLinks customer={c} /> : null}
+          {can('customer:write') ? <EditCustomer customer={c} onMessage={setMessage} /> : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -141,10 +200,17 @@ function CollectForm({
   const errors = fieldErrors(collect.error);
 
   return (
-    <section className="card stack">
-      <h2>{t('customers.collect.title')}</h2>
+    <Section
+      id="collect"
+      title={
+        <span className="flex items-center gap-2">
+          <HandCoinsIcon className="size-4 text-primary" aria-hidden />
+          {t('customers.collect.title')}
+        </span>
+      }
+    >
       <form
-        className="stack"
+        className="space-y-4"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -168,10 +234,11 @@ function CollectForm({
           });
         }}
       >
-        <div className="field">
-          <label htmlFor="collect-method">{t('customers.collect.method')}</label>
-          <select
+        <div className="grid gap-2">
+          <Label htmlFor="collect-method">{t('customers.collect.method')}</Label>
+          <NativeSelect
             id="collect-method"
+            className="[&_select]:h-10"
             value={method}
             onChange={(e) => {
               const value = e.target.value;
@@ -183,7 +250,7 @@ function CollectForm({
             <option value="cash">{t('sale.method.cash')}</option>
             <option value="card">{t('sale.method.card')}</option>
             <option value="mobile_wallet">{t('sale.method.mobile_wallet')}</option>
-          </select>
+          </NativeSelect>
         </div>
         <Field
           id="collect-amount"
@@ -209,22 +276,22 @@ function CollectForm({
             }}
           />
         ) : null}
-        <div className="row">
-          <button type="submit" className="button" disabled={collect.isPending}>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={collect.isPending}>
             {t('customers.collect.submit')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="button-link"
+            variant="ghost"
             onClick={() => {
               setAmount(poishaToInput(customer.balancePoisha));
             }}
           >
             {t('customers.collect.full')}
-          </button>
+          </Button>
         </div>
       </form>
-    </section>
+    </Section>
   );
 }
 
@@ -266,12 +333,19 @@ function PaymentLinks({ customer }: { customer: Customer }) {
   }, [succeeded, queryClient, session?.tenant.id]);
 
   return (
-    <section className="card stack">
-      <h2>{t('customers.online.title')}</h2>
-      <p className="muted">{t('customers.online.hint')}</p>
+    <Section
+      id="online"
+      title={
+        <span className="flex items-center gap-2">
+          <LinkIcon className="size-4 text-primary" aria-hidden />
+          {t('customers.online.title')}
+        </span>
+      }
+      description={t('customers.online.hint')}
+    >
       {customer.balancePoisha >= MIN_ONLINE_PAYMENT_POISHA ? (
         <form
-          className="stack"
+          className="space-y-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -305,46 +379,71 @@ function PaymentLinks({ customer }: { customer: Customer }) {
           {create.isError ? (
             <FormMessage kind="error">{errorMessage(create.error, t)}</FormMessage>
           ) : null}
-          <button type="submit" className="button" disabled={create.isPending}>
+          <Button type="submit" variant="outline" disabled={create.isPending}>
             {t('customers.online.create')}
-          </button>
+          </Button>
         </form>
       ) : null}
       {links.data && links.data.items.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('customers.online.col.created')}</th>
-                <th scope="col" className="numeric">
+        <div className="mt-4 overflow-hidden rounded-lg border">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col" className="pl-3">
+                  {t('customers.online.col.created')}
+                </TableHead>
+                <TableHead scope="col" className="text-right">
                   {t('customers.online.col.amount')}
-                </th>
-                <th scope="col">{t('customers.online.col.status')}</th>
-                <th scope="col">{t('customers.online.col.link')}</th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHead>
+                <TableHead scope="col">{t('customers.online.col.status')}</TableHead>
+                <TableHead scope="col" className="pr-3">
+                  {t('customers.online.col.link')}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {links.data.items.map((link) => (
-                <tr key={link.id}>
-                  <td>{formatDateTime(link.createdAt)}</td>
-                  <td className="numeric">{formatPoisha(link.amountPoisha)}</td>
-                  <td data-testid="link-status">{t(`customers.online.status.${link.status}`)}</td>
-                  <td>
+                <TableRow key={link.id}>
+                  <TableCell className="pl-3 text-xs whitespace-normal text-muted-foreground">
+                    {formatDateTime(link.createdAt)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatPoisha(link.amountPoisha)}
+                  </TableCell>
+                  <TableCell data-testid="link-status">
+                    <Badge
+                      variant={
+                        link.status === 'succeeded'
+                          ? 'success'
+                          : link.status === 'pending'
+                            ? 'warning'
+                            : 'muted'
+                      }
+                    >
+                      {t(`customers.online.status.${link.status}`)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="pr-3">
                     {link.status === 'pending' ? (
-                      <a href={link.gatewayUrl} target="_blank" rel="noopener noreferrer">
+                      <a
+                        href={link.gatewayUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary underline-offset-4 hover:underline"
+                      >
                         {t('customers.online.open')}
                       </a>
                     ) : (
                       '—'
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
-    </section>
+    </Section>
   );
 }
 
@@ -361,10 +460,17 @@ function CustomerLedger({ customerId }: { customerId: string }) {
       }),
     placeholderData: keepPreviousData,
   });
-  if (ledger.isPending) return <p className="muted">{t('common.loading')}</p>;
-  if (ledger.isError)
-    return <FormMessage kind="error">{errorMessage(ledger.error, t)}</FormMessage>;
-  if (ledger.data.items.length === 0) return <p className="muted">{t('customers.ledgerEmpty')}</p>;
+  if (ledger.isPending) return <ListSkeleton rows={5} />;
+  if (ledger.isError) {
+    return (
+      <div className="p-4">
+        <FormMessage kind="error">{errorMessage(ledger.error, t)}</FormMessage>
+      </div>
+    );
+  }
+  if (ledger.data.items.length === 0) {
+    return <p className="px-5 pb-6 text-sm text-muted-foreground">{t('customers.ledgerEmpty')}</p>;
+  }
   return (
     <>
       <LedgerTable entries={ledger.data.items} />
@@ -414,10 +520,17 @@ function EditCustomer({
   const errors = fieldErrors(update.error);
 
   return (
-    <section className="card stack">
-      <h2>{t('customers.edit')}</h2>
+    <Section
+      id="edit-customer"
+      title={
+        <span className="flex items-center gap-2">
+          <PencilIcon className="size-4 text-muted-foreground" aria-hidden />
+          {t('customers.edit')}
+        </span>
+      }
+    >
       <form
-        className="stack"
+        className="space-y-4"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -479,23 +592,24 @@ function EditCustomer({
             }}
           />
         ) : null}
-        <div className="row">
-          <button type="submit" className="button" disabled={update.isPending}>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={update.isPending}>
             {t('common.save')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="button-link"
+            variant="ghost"
             disabled={update.isPending}
             onClick={() => {
               onMessage(null);
               update.mutate({ archived: !customer.archived });
             }}
           >
+            {customer.archived ? <ArchiveRestoreIcon aria-hidden /> : <ArchiveIcon aria-hidden />}
             {customer.archived ? t('customers.restore') : t('customers.archive')}
-          </button>
+          </Button>
         </div>
       </form>
-    </section>
+    </Section>
   );
 }

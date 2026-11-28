@@ -19,6 +19,7 @@
     "db:generate": "pnpm --filter @dokanflow/db generate",
     "db:migrate": "pnpm --filter @dokanflow/db migrate:dev",
     "db:deploy": "pnpm --filter @dokanflow/db migrate:deploy",
+    "demo:seed": "pnpm --filter @dokanflow/api build && pnpm --filter @dokanflow/api demo:seed",
     "db:test:create": "docker compose exec -T postgres psql -U postgres -d postgres -f /opt/dokanflow/test-database.sql",
     "db:test:deploy": "pnpm --filter @dokanflow/db migrate:deploy:test",
     "infra:up": "docker compose up -d --wait",

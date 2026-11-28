@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { normalizeBdPhone } from '@dokanflow/shared';
+import { DEMO_ACCOUNT, normalizeBdPhone } from '@dokanflow/shared';
 import type { Request } from 'express';
 
 /**
@@ -49,7 +49,12 @@ export const RATE_LIMIT_POLICIES: Readonly<Record<RateLimitPolicyName, RateLimit
     windowSeconds: 15 * 60,
     perIp: 50,
     perIdentifier: 10,
-    identifier: (req) => normalizeLoginIdentifier(bodyField(req, 'identifier')),
+    // The demo account's password is public, so a per-account limit protects nothing
+    // and would lock every visitor out after ten demo logins. The per-IP limit stays.
+    identifier: (req) => {
+      const identifier = normalizeLoginIdentifier(bodyField(req, 'identifier'));
+      return identifier === DEMO_ACCOUNT.email ? null : identifier;
+    },
   },
   register: {
     windowSeconds: 60 * 60,

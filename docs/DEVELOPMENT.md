@@ -28,6 +28,26 @@ The Postgres container runs `infra/postgres/bootstrap.sql` on its **first** star
 
 **Upgrading a volume created before the test database existed:** run `pnpm infra:up` (this recreates the Postgres container with the new mount; the data volume is kept), then `pnpm db:test:create && pnpm db:test:deploy`. Both commands are safe to repeat.
 
+## The demo shop
+
+```bash
+pnpm demo:seed              # after pnpm db:deploy; safe to re-run (stops if it exists)
+```
+
+This creates **Rahman General Store** (and a small second shop) for `demo@example.com` / `dokanflow-demo`: 20 products with stock, 8 customers with credit limits, about 400 sales over the last 30 days (cash, card, bKash and dues), due collections, a restock and one voided sale. The seed runs the API's own services, so every rule and database trigger applies, then moves the timestamps back with the schema-owner connection (`MIGRATION_DATABASE_URL`). Set `NEXT_PUBLIC_DEMO_ENABLED=true` to show the demo login on `/login` and "Try the demo" on the landing page.
+
+The demo account cannot change its password, manage staff or create shops (see docs/SCHEMA.md). To start it over, reset the database: financial rows are never deleted.
+
+## Screenshots
+
+With the demo shop and the app running (`pnpm dev`, or a production build):
+
+```bash
+node apps/web/scripts/screenshots.ts --base=http://localhost:3000 --out=docs/screenshots --public=apps/web/public/screenshots
+```
+
+It captures every main screen in light and dark mode (`--sizes=desktop,tablet,mobile` for the responsive checks) and refreshes the landing-page images.
+
 ## Integration tests and the test database
 
 Integration tests run against `dokanflow_test` and Redis database index 1. They never use the development database:
@@ -52,6 +72,7 @@ Tests create their own uniquely named data and do not clean it up, so the test d
 | `pnpm db:test:create`   | creates `dokanflow_test` in an existing local Postgres volume (idempotent)                        |
 | `pnpm db:test:deploy`   | applies migrations to the test database (refuses names without `_test`)                           |
 | `pnpm db:generate`      | regenerates the Prisma client (build, typecheck and test do this automatically)                   |
+| `pnpm demo:seed`        | creates the public demo shop (idempotent; see below)                                              |
 | `pnpm infra:down`       | stops containers (data volumes are kept)                                                          |
 
 ## How the pieces fit together

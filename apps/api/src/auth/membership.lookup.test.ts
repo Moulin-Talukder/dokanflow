@@ -12,7 +12,7 @@ function fakePrisma(session: { userId: string; expiresAt: Date; revokedAt: Date 
   const contexts: unknown[][] = [];
   const membership = {
     role: 'manager',
-    user: { mustChangePassword: false, status: 'active' },
+    user: { mustChangePassword: false, isDemo: false, status: 'active' },
     tenant: { status: 'active' },
   };
   const tx = {

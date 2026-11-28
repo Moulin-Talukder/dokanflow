@@ -229,7 +229,14 @@ export class AuthService {
     return withDbContext(this.prisma.client, { tenantId, userId }, async (tx) => {
       const user = await tx.user.findUniqueOrThrow({
         where: { id: userId },
-        select: { id: true, name: true, email: true, phone: true, mustChangePassword: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          mustChangePassword: true,
+          isDemo: true,
+        },
       });
       // The self-read policy makes the user's memberships in every shop visible.
       const memberships = await tx.membership.findMany({

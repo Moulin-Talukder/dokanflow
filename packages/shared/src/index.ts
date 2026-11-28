@@ -16,3 +16,4 @@ export * from './sales/schemas.js';
 export * from './customers/ledger.js';
 export * from './customers/schemas.js';
 export * from './sales/payments.js';
+export * from './demo.js';

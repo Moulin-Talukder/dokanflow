@@ -8,6 +8,8 @@ export const apiErrorCodeSchema = z.enum([
   'FORBIDDEN',
   /** The user must change a temporary password before doing anything else. */
   'PASSWORD_CHANGE_REQUIRED',
+  /** The public demo account may not change passwords, staff or shops. */
+  'DEMO_ACCOUNT_RESTRICTED',
   'NOT_FOUND',
   'CONFLICT',
   /** A stock change would take the quantity below zero. */

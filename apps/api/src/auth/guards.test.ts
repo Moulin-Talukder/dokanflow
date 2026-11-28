@@ -15,6 +15,7 @@ import { CsrfGuard } from './csrf.guard.js';
 import {
   AllowWhilePasswordChangeRequired,
   CurrentAuth,
+  DeniedForDemo,
   Public,
   RequirePermission,
 } from './decorators.js';
@@ -55,6 +56,12 @@ class ProbeController {
     return { ok: true };
   }
 
+  @DeniedForDemo()
+  @Post('demo-denied')
+  demoDenied(): { ok: true } {
+    return { ok: true };
+  }
+
   @Public()
   @UseGuards(CsrfGuard)
   @Post('cookie-endpoint')
@@ -86,6 +93,7 @@ describe('auth guard chain (HTTP)', () => {
     lookup.rows.set(`${userId}:${tenantA}`, {
       role,
       mustChangePassword: false,
+      isDemo: false,
       userStatus: 'active',
       tenantStatus: 'active',
       sessionActive: true,
@@ -205,6 +213,33 @@ describe('auth guard chain (HTTP)', () => {
         .set('authorization', await bearer())
         .expect(403);
       expect(apiErrorSchema.parse(res.body).error.code).toBe('PASSWORD_CHANGE_REQUIRED');
+    });
+  });
+
+  describe('demo account', () => {
+    it('refuses @DeniedForDemo routes with DEMO_ACCOUNT_RESTRICTED', async () => {
+      member('owner', { isDemo: true });
+      const res = await request(server)
+        .post('/probe/demo-denied')
+        .set('authorization', await bearer())
+        .expect(403);
+      expect(apiErrorSchema.parse(res.body).error.code).toBe('DEMO_ACCOUNT_RESTRICTED');
+    });
+
+    it('lets the demo account use every other route', async () => {
+      member('owner', { isDemo: true });
+      await request(server)
+        .post('/probe/staff')
+        .set('authorization', await bearer())
+        .expect(201);
+    });
+
+    it('lets ordinary accounts use @DeniedForDemo routes', async () => {
+      member('owner');
+      await request(server)
+        .post('/probe/demo-denied')
+        .set('authorization', await bearer())
+        .expect(201);
     });
   });
 

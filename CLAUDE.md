@@ -74,6 +74,14 @@ Multi-tenant POS and inventory SaaS for small Bangladeshi retail businesses (dok
 - **Inside a transaction, run queries one after another**, never `Promise.all` on `tx`: they share one connection, and node-postgres 9 rejects concurrent queries on a client.
 - **Provider config:** `PAYMENT_PROVIDER` (`mock` or `sslcommerz`). The SSLCommerz hosts are fixed to the sandbox in code; the mock is refused in production.
 
+### Code conventions established in the redesign
+
+- **Styling is Tailwind CSS v4 with shadcn/ui** (`apps/web/src/components/ui`, new-york style). Brand tokens (OKLCH, light and dark) live in `apps/web/src/app/globals.css`; use token utilities (`bg-primary`, `text-muted-foreground`, `text-warning-foreground`), never raw colours in components. Printable documents use the `paper` class so they stay light in dark mode.
+- **Shared building blocks** are in `components/common` (`PageHeader`, `Section`, `StatCard`, `EmptyState`, `ListSkeleton`/`PageSkeleton`, `SearchInput`, `FilterBar`, `FilterCheckbox`, `Pagination`) and `components/form/field.tsx` (`Field`, `FieldHint`, `FieldError`, `FormMessage`). Use native selects (`NativeSelect`) in forms.
+- **Dark mode** is the `.dark` class on `<html>` (next-themes, system default). Every screen must work in both themes and from 390 px wide; grids that hold tables need `grid-cols-1` so they never grow past the viewport.
+- **The demo account** (`DEMO_ACCOUNT` in `packages/shared`, `users.is_demo`) is created only by `pnpm demo:seed`. Mark any endpoint that changes passwords, staff or shops with `@DeniedForDemo()`.
+- **The query cache is cleared when the session's user or shop changes**, synchronously in `AuthProvider` before the new session renders. Never clear it from an effect after pages have mounted.
+
 ## Core rules (non-negotiable)
 
 1. **Strict TypeScript.** `strict: true` everywhere, no `any`. Use `unknown` and narrow it.

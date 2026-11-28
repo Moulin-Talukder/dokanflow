@@ -13,7 +13,23 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
+import { UserPlusIcon, UsersIcon } from 'lucide-react';
+import { EmptyState } from '@/components/common/empty-state';
+import { ListSkeleton } from '@/components/common/loading';
+import { PageHeader, Section } from '@/components/common/page-header';
 import { Field, FormMessage } from '@/components/form/field';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
 import { useAuth } from '@/lib/auth/auth-provider';
@@ -51,40 +67,49 @@ export function StaffView() {
       client.request('GET', '/staff', { schema: staffListResponseSchema, signal }),
   });
 
+  // The public demo account cannot manage staff (the API refuses it too).
+  const demo = session?.user.isDemo === true;
+  const canReset = can('staff:reset-password') && !demo;
+
   return (
-    <div className="stack">
-      <h1>{t('staff.title')}</h1>
-      {staff.isPending ? (
-        <p className="muted">{t('common.loading')}</p>
-      ) : staff.isError ? (
-        <FormMessage kind="error">{errorMessage(staff.error, t)}</FormMessage>
-      ) : staff.data.items.length === 0 ? (
-        <p className="muted">{t('staff.empty')}</p>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('staff.name')}</th>
-                <th scope="col">{t('staff.role')}</th>
-                <th scope="col">{t('staff.signIn')}</th>
-                <th scope="col">{t('staff.status')}</th>
-                {can('staff:reset-password') ? <th scope="col">{t('staff.actions')}</th> : null}
-              </tr>
-            </thead>
-            <tbody>
+    <div className="space-y-6">
+      <PageHeader title={t('staff.title')} description={t('staff.lead')} />
+      {demo ? <FormMessage kind="error">{t('demo.restricted')}</FormMessage> : null}
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+        {staff.isPending ? (
+          <ListSkeleton rows={3} />
+        ) : staff.isError ? (
+          <div className="p-4">
+            <FormMessage kind="error">{errorMessage(staff.error, t)}</FormMessage>
+          </div>
+        ) : staff.data.items.length === 0 ? (
+          <EmptyState icon={UsersIcon} title={t('staff.empty')} />
+        ) : (
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-4" scope="col">
+                  {t('staff.name')}
+                </TableHead>
+                <TableHead scope="col">{t('staff.role')}</TableHead>
+                <TableHead scope="col">{t('staff.signIn')}</TableHead>
+                <TableHead scope="col">{t('staff.status')}</TableHead>
+                {canReset ? (
+                  <TableHead scope="col" className="pr-4">
+                    {t('staff.actions')}
+                  </TableHead>
+                ) : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {staff.data.items.map((member) => (
-                <StaffRow
-                  key={member.userId}
-                  member={member}
-                  canReset={can('staff:reset-password')}
-                />
+                <StaffRow key={member.userId} member={member} canReset={canReset} />
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {can('staff:create') ? <AddStaffForm /> : null}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+      {can('staff:create') && !demo ? <AddStaffForm /> : null}
     </div>
   );
 }
@@ -95,40 +120,68 @@ function StaffRow({ member, canReset }: { member: StaffMember; canReset: boolean
   const resettable = member.role !== 'owner' && member.managedByThisShop;
   return (
     <>
-      <tr>
-        <td>{member.name}</td>
-        <td>{t(`role.${member.role}`)}</td>
-        <td>{member.email ?? member.phone}</td>
-        <td>{member.mustChangePassword ? t('staff.mustChange') : t('staff.active')}</td>
+      <TableRow>
+        <TableCell className="py-3 pl-4">
+          <span className="flex items-center gap-3">
+            <span
+              aria-hidden
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+            >
+              {member.name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0]?.toUpperCase() ?? '')
+                .join('')}
+            </span>
+            <span className="font-medium">{member.name}</span>
+          </span>
+        </TableCell>
+        <TableCell>
+          <Badge variant={member.role === 'owner' ? 'secondary' : 'outline'}>
+            {t(`role.${member.role}`)}
+          </Badge>
+        </TableCell>
+        <TableCell className="text-muted-foreground tabular-nums">
+          {member.email ?? member.phone}
+        </TableCell>
+        <TableCell>
+          {member.mustChangePassword ? (
+            <Badge variant="warning">{t('staff.mustChange')}</Badge>
+          ) : (
+            <Badge variant="success">{t('staff.active')}</Badge>
+          )}
+        </TableCell>
         {canReset ? (
-          <td>
+          <TableCell className="pr-4">
             {resettable ? (
-              <button
+              <Button
                 type="button"
-                className="button-link"
+                variant="ghost"
+                size="sm"
+                aria-expanded={resetting}
                 onClick={() => {
                   setResetting((v) => !v);
                 }}
               >
                 {t('staff.reset.action')}
-              </button>
+              </Button>
             ) : member.role !== 'owner' ? (
-              <span className="muted">{t('staff.reset.notAllowed')}</span>
+              <span className="text-sm text-muted-foreground">{t('staff.reset.notAllowed')}</span>
             ) : null}
-          </td>
+          </TableCell>
         ) : null}
-      </tr>
+      </TableRow>
       {resetting ? (
-        <tr>
-          <td colSpan={5}>
+        <TableRow className="hover:bg-transparent">
+          <TableCell colSpan={5} className="bg-muted/30 px-4 py-4 whitespace-normal">
             <ResetPasswordForm
               member={member}
               onDone={() => {
                 setResetting(false);
               }}
             />
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
       ) : null}
     </>
   );
@@ -161,7 +214,7 @@ function ResetPasswordForm({ member, onDone }: { member: StaffMember; onDone: ()
 
   return (
     <form
-      className="stack inline-form"
+      className="max-w-md space-y-3"
       noValidate
       onSubmit={(event) =>
         void form.handleSubmit((v) => {
@@ -178,13 +231,13 @@ function ResetPasswordForm({ member, onDone }: { member: StaffMember; onDone: ()
         {...form.register('temporaryPassword')}
       />
       {message ? <FormMessage kind={message.kind}>{message.text}</FormMessage> : null}
-      <div className="row">
-        <button type="submit" className="button" disabled={mutation.isPending}>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={mutation.isPending}>
           {t('staff.reset.submit')}
-        </button>
-        <button type="button" className="button-link" onClick={onDone}>
+        </Button>
+        <Button type="button" variant="ghost" onClick={onDone}>
           {t('common.cancel')}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -223,12 +276,24 @@ function AddStaffForm() {
   });
 
   return (
-    <section className="card stack">
-      <h2>{t('staff.add.title')}</h2>
-      <p className="muted">{t('staff.add.hint')}</p>
-      {message ? <FormMessage kind={message.kind}>{message.text}</FormMessage> : null}
+    <Section
+      id="add-staff"
+      title={
+        <span className="flex items-center gap-2">
+          <UserPlusIcon className="size-4 text-primary" aria-hidden />
+          {t('staff.add.title')}
+        </span>
+      }
+      description={t('staff.add.hint')}
+      className="max-w-2xl"
+    >
+      {message ? (
+        <FormMessage kind={message.kind} className="mb-4">
+          {message.text}
+        </FormMessage>
+      ) : null}
       <form
-        className="stack"
+        className="grid gap-4 sm:grid-cols-2"
         noValidate
         onSubmit={(event) =>
           void form.handleSubmit((values) => {
@@ -237,12 +302,12 @@ function AddStaffForm() {
           })(event)
         }
       >
-        <div className="field">
-          <label htmlFor="staff-role">{t('staff.add.role')}</label>
-          <select id="staff-role" {...form.register('role')}>
+        <div className="grid gap-2">
+          <Label htmlFor="staff-role">{t('staff.add.role')}</Label>
+          <NativeSelect id="staff-role" className="[&_select]:h-10" {...form.register('role')}>
             <option value="cashier">{t('role.cashier')}</option>
             <option value="manager">{t('role.manager')}</option>
-          </select>
+          </NativeSelect>
         </div>
         <Field
           id="staff-name"
@@ -279,10 +344,12 @@ function AddStaffForm() {
           error={translateMessage(t, errors.temporaryPassword?.message)}
           {...form.register('temporaryPassword')}
         />
-        <button type="submit" className="button" disabled={mutation.isPending}>
-          {t('staff.add.submit')}
-        </button>
+        <div className="sm:col-span-2">
+          <Button type="submit" disabled={mutation.isPending}>
+            {t('staff.add.submit')}
+          </Button>
+        </div>
       </form>
-    </section>
+    </Section>
   );
 }

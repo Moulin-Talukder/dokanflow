@@ -6,6 +6,8 @@ import { PrismaService } from '../infra/prisma.service.js';
 export interface MembershipStatus {
   role: MembershipRole;
   mustChangePassword: boolean;
+  /** The public demo account. */
+  isDemo: boolean;
   userStatus: 'active' | 'disabled';
   tenantStatus: 'active' | 'suspended';
 }
@@ -42,7 +44,7 @@ export class MembershipLookup {
         where: { tenantId_userId: { tenantId, userId } },
         select: {
           role: true,
-          user: { select: { mustChangePassword: true, status: true } },
+          user: { select: { mustChangePassword: true, isDemo: true, status: true } },
           tenant: { select: { status: true } },
         },
       });
@@ -73,7 +75,7 @@ export class MembershipLookup {
         where: { userId, tenantId },
         select: {
           role: true,
-          user: { select: { mustChangePassword: true, status: true } },
+          user: { select: { mustChangePassword: true, isDemo: true, status: true } },
           tenant: { select: { status: true } },
         },
       }),
@@ -84,12 +86,13 @@ export class MembershipLookup {
 
 function toStatus(membership: {
   role: MembershipRole;
-  user: { mustChangePassword: boolean; status: 'active' | 'disabled' };
+  user: { mustChangePassword: boolean; isDemo: boolean; status: 'active' | 'disabled' };
   tenant: { status: 'active' | 'suspended' };
 }): MembershipStatus {
   return {
     role: membership.role,
     mustChangePassword: membership.user.mustChangePassword,
+    isDemo: membership.user.isDemo,
     userStatus: membership.user.status,
     tenantStatus: membership.tenant.status,
   };

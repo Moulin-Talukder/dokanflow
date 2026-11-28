@@ -455,6 +455,159 @@ export const en = {
 
   'error.forbidden': 'Your role does not allow this.',
   'error.sessionExpired': 'Your session has ended. Please log in again.',
+
+  // --- Design system, app shell, landing page and demo account ---
+  'brand.taglineBn': 'আপনার দোকান, আরও সহজে',
+
+  'theme.toggle': 'Switch between light and dark mode',
+
+  'shell.navLabel': 'Main navigation',
+  'shell.group.sell': 'Sell',
+  'shell.group.people': 'People',
+  'shell.group.stock': 'Stock',
+  'shell.group.shop': 'Shop',
+  'shell.collapse': 'Collapse sidebar',
+  'shell.expand': 'Expand sidebar',
+  'shell.openMenu': 'Open menu',
+  'shell.skipToContent': 'Skip to content',
+
+  'demo.banner':
+    'You are exploring the demo shop. Password, staff and new-shop changes are turned off.',
+  'demo.restricted': 'The demo account cannot change passwords, staff or shops.',
+  'demo.title': 'Try the demo shop',
+  'demo.lead': 'A Mirpur grocery with 30 days of sales, stock and customer dues.',
+  'demo.email': 'Email',
+  'demo.password': 'Password',
+  'demo.useAccount': 'Log in to the demo',
+
+  'landing.nav': 'Page sections',
+  'landing.nav.features': 'Features',
+  'landing.nav.engineering': 'Engineering',
+  'landing.nav.stack': 'Tech stack',
+  'landing.github': 'View on GitHub',
+  'landing.tryDemo': 'Try the demo',
+  'landing.openApp': 'Open the app',
+  'landing.or': 'or',
+  'landing.eyebrow': 'Built for shops in Bangladesh',
+  'landing.title': 'The point of sale that keeps every taka in order',
+  'landing.lead':
+    'Sell fast at the counter, know your stock to the gram, and never lose track of baki.',
+  'landing.alt.pos': 'The DokanFlow point of sale with a cart, cash payment and change due',
+  'landing.features.title': 'Everything a dokan runs on, in one place',
+  'landing.features.lead':
+    'From the first sale of the morning to the last due collected at closing time.',
+  'landing.feature.pos': 'Fast point of sale',
+  'landing.feature.posBody':
+    'Search, scan or tap. Keyboard shortcuts, weighed goods by the kg, discounts, cash change and split payments.',
+  'landing.feature.stock': 'Inventory you can trust',
+  'landing.feature.stockBody':
+    'Every change is a stock movement. Low-stock alerts, stock-in and adjustments with a full history.',
+  'landing.feature.dues': 'Customer dues (baki)',
+  'landing.feature.duesBody':
+    'Sell on credit with limits, collect part payments and print account statements.',
+  'landing.feature.payments': 'Online payments',
+  'landing.feature.paymentsBody':
+    'Send a payment link for a due. Confirmed with the gateway (SSLCommerz sandbox), recorded exactly once.',
+  'landing.feature.shops': 'Several shops',
+  'landing.feature.shopsBody':
+    'Run more than one business from one login and switch between them in a click.',
+  'landing.feature.roles': 'Owners, managers, cashiers',
+  'landing.feature.rolesBody':
+    'Each role sees what it needs. The server enforces every permission, not just the screen.',
+  'landing.show.label': 'Screens',
+  'landing.show.stock': 'Stock, down to the gram',
+  'landing.show.stockBody':
+    'Rice by the kg, oil by the bottle. Prices include VAT, exactly as on the MRP label.',
+  'landing.show.stock1': 'Stock levels come only from movements, so they always add up',
+  'landing.show.stock2': 'Low-stock and out-of-stock alerts at a glance',
+  'landing.show.stock3': 'Integer poisha and grams everywhere: no rounding drift',
+  'landing.show.dues': 'Baki without the notebook',
+  'landing.show.duesBody': 'Every due is a ledger entry, so balances are always explainable.',
+  'landing.show.dues1': 'Credit limits with a manager override and a reason',
+  'landing.show.dues2': 'Cash, card, bKash or online payment links',
+  'landing.show.dues3': 'Printable statements for any period',
+  'landing.eng.title': 'Engineered like a production system',
+  'landing.eng.lead':
+    'The interesting parts live where they cannot be skipped: in the database and on the server.',
+  'landing.eng.rls': 'Row Level Security per shop',
+  'landing.eng.rlsBody':
+    'Every business table is isolated by PostgreSQL RLS, and tests prove one shop cannot read another’s data.',
+  'landing.eng.locking': 'No overselling, ever',
+  'landing.eng.lockingBody':
+    'Sales lock product rows in one transaction; database triggers refuse negative stock and wrong totals.',
+  'landing.eng.idempotency': 'Safe to retry',
+  'landing.eng.idempotencyBody':
+    'Sales, stock changes and payments take an idempotency key, so a double tap records them once.',
+  'landing.eng.auth': 'Careful authentication',
+  'landing.eng.authBody':
+    'Argon2 passwords, rotating refresh tokens with reuse detection, CSRF checks and rate limits.',
+  'landing.stack.title': 'Built with a modern TypeScript stack',
+  'landing.stack.web': 'Web',
+  'landing.stack.api': 'API',
+  'landing.stack.data': 'Data and delivery',
+  'landing.cta.title': 'See it with a real shop’s data',
+  'landing.cta.lead': 'The demo shop has a month of sales, stock and dues. No sign-up needed.',
+  'landing.footer':
+    'A portfolio project: a multi-tenant POS, inventory and dues SaaS for small retail shops.',
+
+  'login.welcome': 'Welcome back',
+  'login.lead': 'Log in to run your shop.',
+  'login.showCharacters': 'Show the characters',
+  'login.hideCharacters': 'Hide the characters',
+  'login.heroTitle': 'Every sale, every taka, every due. In one place.',
+  'login.heroLead': 'Point of sale, stock and baki tracking built for shops across Bangladesh.',
+  'login.trust.locking': 'Sales lock stock as they happen, so you never oversell.',
+  'login.trust.isolation': 'Each shop’s data is isolated in the database itself.',
+  'login.trust.money': 'Exact to the poisha. No rounding surprises.',
+  'login.sample.today': 'Sales today',
+  'login.sample.vsYesterday': '{change} vs yesterday',
+  'login.sample.paid': 'Paid by bKash',
+  'login.sample.receipt': 'Receipt',
+  'login.footer': 'Sandbox mode. Payments use test credentials only.',
+  'register.lead': 'Your shop is ready in a minute. You can add staff later.',
+  'changePassword.lead': 'Choose a new password of at least 10 characters.',
+
+  'home.quickActions': 'Quick actions',
+  'home.action.sell': 'New sale',
+  'home.action.sellBody': 'Open the point of sale.',
+  'home.action.product': 'Add a product',
+  'home.action.productBody': 'Name, price and stock in one go.',
+  'home.action.dues': 'Collect dues',
+  'home.action.duesBody': 'See who owes the shop.',
+  'home.action.sales': 'Sales history',
+  'home.action.salesBody': 'Find an invoice or void a sale.',
+
+  'staff.lead': 'People who can sign in to this shop, and what they can do.',
+  'customers.total': '{total} customers',
+  'dues.lead': 'Customers who owe the shop, largest balance first.',
+  'dues.stat.outstanding': 'Total outstanding',
+  'dues.stat.customers': 'Customers with dues',
+  'sales.noMatches': 'No sales match these filters.',
+  'invoice.format': 'Paper size',
+  'product.vatIncluded': 'VAT included',
+
+  'pos.browse': 'Products',
+  'pos.allItems': 'All items',
+  'pos.addItem': 'Add {name} to the cart',
+  'pos.itemsCount': '{count} items',
+  'pos.customer.newShort': 'New',
+  'pos.quickCash': 'Quick cash amounts',
+  'pos.exact': 'Exact',
+  'pos.completeShort': 'Complete sale',
+  'pos.cartEmptyTitle': 'Cart is empty',
+  'pos.shortcuts': 'Keyboard shortcuts',
+  'pos.kbd.search': 'Search',
+  'pos.kbd.scan': 'Scan',
+  'pos.kbd.move': 'Move',
+  'pos.kbd.add': 'Add',
+  'pos.kbd.complete': 'Complete',
+
+  'products.status.inStock': 'In stock',
+  'products.status.out': 'Out of stock',
+  'products.col.status': 'Status',
+  'products.emptyTitle': 'No products yet',
+  'products.noMatchesTitle': 'No matches',
+  'products.clearFilters': 'Clear filters',
 } as const;
 
 export type MessageKey = keyof typeof en;

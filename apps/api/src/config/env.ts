@@ -51,6 +51,23 @@ const apiEnvObjectSchema = z.object({
   AUTH_COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('strict'),
   /** Optional cookie Domain. Leave unset to scope the cookie to the API host only. */
   AUTH_COOKIE_DOMAIN: z.string().trim().min(1).optional(),
+
+  /**
+   * Online payment provider. `mock` simulates a gateway locally (refused in
+   * production); `sslcommerz` uses the SSLCommerz sandbox (the provider has no
+   * live mode in this codebase).
+   */
+  PAYMENT_PROVIDER: z.enum(['mock', 'sslcommerz']).default('mock'),
+  /** SSLCommerz sandbox store credentials. Required when PAYMENT_PROVIDER=sslcommerz. */
+  SSLCOMMERZ_STORE_ID: z.string().trim().min(1).optional(),
+  SSLCOMMERZ_STORE_PASSWORD: z.string().trim().min(1).optional(),
+  /**
+   * Public origin of this API, used for the provider's IPN and browser return URLs.
+   * The IPN only works if the provider can reach this address.
+   */
+  API_PUBLIC_URL: originSchema.default('http://localhost:4000'),
+  /** Public origin of the web app, where payers land after paying. */
+  WEB_PUBLIC_URL: originSchema.default('http://localhost:3000'),
 });
 
 /** Insecure combinations are rejected at boot rather than discovered in a browser. */
@@ -86,6 +103,24 @@ export const apiEnvSchema = apiEnvObjectSchema
         path: ['AUTH_COOKIE_SAMESITE'],
         message: 'SameSite=None requires AUTH_COOKIE_SECURE=true',
       });
+    }
+    if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'mock') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER'],
+        message: 'The mock payment provider cannot be used in production',
+      });
+    }
+    if (env.PAYMENT_PROVIDER === 'sslcommerz') {
+      for (const key of ['SSLCOMMERZ_STORE_ID', 'SSLCOMMERZ_STORE_PASSWORD'] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required when PAYMENT_PROVIDER=sslcommerz',
+          });
+        }
+      }
     }
     if (env.NODE_ENV === 'production' && env.API_CORS_ORIGINS.length === 0) {
       ctx.addIssue({

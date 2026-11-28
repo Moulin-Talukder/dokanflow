@@ -97,16 +97,16 @@ export class StockService {
     return withDbContext(this.prisma.client, auth, async (tx) => {
       await this.findProduct(tx, productId);
       const where = { tenantId: auth.tenantId, productId };
-      const [rows, total] = await Promise.all([
-        tx.stockMovement.findMany({
+      const [rows, total] = [
+        await tx.stockMovement.findMany({
           where,
           select: movementSelect,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: query.pageSize,
           skip: (query.page - 1) * query.pageSize,
         }),
-        tx.stockMovement.count({ where }),
-      ]);
+        await tx.stockMovement.count({ where }),
+      ];
       return { items: rows.map(toMovement), page: query.page, pageSize: query.pageSize, total };
     });
   }

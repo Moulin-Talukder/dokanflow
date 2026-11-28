@@ -31,7 +31,18 @@ export function normalizeLoginIdentifier(raw: string | null): string | null {
 }
 
 export type RateLimitPolicyName =
-  'login' | 'register' | 'refresh' | 'changePassword' | 'staffResetPassword';
+  | 'login'
+  | 'register'
+  | 'refresh'
+  | 'changePassword'
+  | 'staffResetPassword'
+  | 'paymentCallback'
+  | 'paymentPublic';
+
+function routeParam(req: Request, name: string): string | null {
+  const value = req.params[name];
+  return typeof value === 'string' ? value : null;
+}
 
 export const RATE_LIMIT_POLICIES: Readonly<Record<RateLimitPolicyName, RateLimitPolicy>> = {
   login: {
@@ -67,5 +78,19 @@ export const RATE_LIMIT_POLICIES: Readonly<Record<RateLimitPolicyName, RateLimit
       const target = req.params.userId;
       return typeof target === 'string' ? target : null;
     },
+  },
+  /** Provider IPNs and browser returns; per transaction id, so one cannot be hammered. */
+  paymentCallback: {
+    windowSeconds: 60,
+    perIp: 120,
+    perIdentifier: 20,
+    identifier: (req) => bodyField(req, 'tran_id'),
+  },
+  /** The public payment page and the mock gateway's buttons. */
+  paymentPublic: {
+    windowSeconds: 60,
+    perIp: 60,
+    perIdentifier: 30,
+    identifier: (req) => routeParam(req, 'tranId'),
   },
 };

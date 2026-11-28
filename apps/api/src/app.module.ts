@@ -3,12 +3,14 @@ import { APP_FILTER } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
+import { CustomersModule } from './customers/customers.module.js';
 import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { resolveRequestId } from './common/request-id.js';
 import { AppConfigModule } from './config/config.module.js';
 import type { ApiEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { InfraModule } from './infra/infra.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { SalesModule } from './sales/sales.module.js';
 import { StaffModule } from './staff/staff.module.js';
@@ -45,6 +47,8 @@ export class AppModule {
         StaffModule,
         CatalogModule,
         SalesModule,
+        CustomersModule,
+        PaymentsModule,
       ],
       providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
     };

@@ -82,8 +82,18 @@ export function SaleLines({ sale, compact = false }: { sale: Sale; compact?: boo
             amount={p.amountPoisha}
             tendered={p.tenderedPoisha}
             change={p.changePoisha}
+            reference={p.reference}
           />
         ))}
+        {sale.customer ? (
+          <>
+            <dt>{t('sale.customer')}</dt>
+            <dd>
+              {sale.customer.name}
+              <div className="muted small">{sale.customer.phone}</div>
+            </dd>
+          </>
+        ) : null}
       </dl>
     </>
   );
@@ -94,11 +104,13 @@ function PaymentRow({
   amount,
   tendered,
   change,
+  reference,
 }: {
   method: Sale['payments'][number]['method'];
   amount: number;
   tendered: number | null;
   change: number | null;
+  reference: string | null;
 }) {
   const t = useT();
   return (
@@ -111,6 +123,7 @@ function PaymentRow({
             {t('sale.tendered', { amount: formatPoisha(tendered), change: formatPoisha(change) })}
           </div>
         ) : null}
+        {reference ? <div className="muted small">{t('sale.reference', { reference })}</div> : null}
       </dd>
     </>
   );

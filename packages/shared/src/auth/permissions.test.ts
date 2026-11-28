@@ -16,6 +16,11 @@ describe('role permissions', () => {
     'sale:create': { owner: true, manager: true, cashier: true },
     'sale:read': { owner: true, manager: true, cashier: true },
     'sale:void': { owner: true, manager: true, cashier: false },
+    'sale:credit-override': { owner: true, manager: true, cashier: false },
+    'customer:read': { owner: true, manager: true, cashier: true },
+    'customer:write': { owner: true, manager: true, cashier: true },
+    'customer:credit-limit': { owner: true, manager: true, cashier: false },
+    'due:collect': { owner: true, manager: true, cashier: true },
   } as const;
 
   it('covers every permission in the expected matrix', () => {

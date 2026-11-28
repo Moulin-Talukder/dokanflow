@@ -39,11 +39,11 @@ Each phase is done when lint, type-check and tests pass, and the phase can be de
 
 ## Phase 5: Customers, dues and payment sandbox
 
-- Customers and a due ledger (sales on credit, due collections, balance derived from the ledger)
-- Card, mobile wallet and due payment methods at the POS (the sale model already supports them)
-- `PaymentProvider` abstraction with a sandbox implementation; verified, idempotent callbacks
-- Tests: ledger correctness, duplicate and out-of-order callbacks, tenant isolation
-- Web: customer list and detail, due statement, collect-payment flow
+- Customers (phone unique per shop, optional credit limit, archived not deleted) and a due ledger enforced in the database (sales on credit, due collections, voids reversing the due; balance always equals the ledger sum)
+- Card, mobile wallet, due and split payments at the POS, with credit limits and an owner/manager override
+- `PaymentProvider` abstraction with a mock provider and an SSLCommerz sandbox provider; callbacks confirmed through the provider's validation API and recorded exactly once
+- Tests: ledger correctness under concurrency, overpayment, idempotent collection, duplicate, forged and mismatched callbacks, permissions, tenant isolation
+- Web: customer list and detail, printable statement, dues list, collect-payment and payment-link flows, POS customer picker
 
 ## Phase 6: Background jobs
 

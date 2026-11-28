@@ -66,6 +66,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             {navLink('/app', t('nav.home'))}
             {can('sale:create') ? navLink('/app/pos', t('nav.pos')) : null}
             {can('sale:read') ? navLink('/app/sales', t('nav.sales')) : null}
+            {can('customer:read') ? navLink('/app/customers', t('nav.customers')) : null}
+            {can('customer:read') ? navLink('/app/dues', t('nav.dues')) : null}
             {can('catalog:read') ? navLink('/app/products', t('nav.products')) : null}
             {can('staff:read') ? navLink('/app/staff', t('nav.staff')) : null}
           </nav>

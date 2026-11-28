@@ -28,13 +28,13 @@ export class ProductsService {
         lowStock: query.lowStock,
         includeArchived: query.includeArchived,
       };
-      const [items, total] = await Promise.all([
-        selectProducts(tx, auth.tenantId, branchId, filter, {
+      const [items, total] = [
+        await selectProducts(tx, auth.tenantId, branchId, filter, {
           limit: query.pageSize,
           offset: (query.page - 1) * query.pageSize,
         }),
-        countProducts(tx, auth.tenantId, branchId, filter),
-      ]);
+        await countProducts(tx, auth.tenantId, branchId, filter),
+      ];
       return { items, page: query.page, pageSize: query.pageSize, total };
     });
   }

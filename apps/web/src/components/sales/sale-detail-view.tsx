@@ -58,6 +58,24 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
         {formatDateTime(s.createdAt)} · {t('sale.cashier', { name: s.cashier.name })}
       </p>
       {voidMessage ? <FormMessage kind={voidMessage.kind}>{voidMessage.text}</FormMessage> : null}
+      {s.customer ? (
+        <p>
+          {t('sale.customer')}:{' '}
+          {can('customer:read') ? (
+            <Link href={`/app/customers/${s.customer.id}`}>{s.customer.name}</Link>
+          ) : (
+            s.customer.name
+          )}
+        </p>
+      ) : null}
+      {s.creditOverride ? (
+        <p className="alert" role="status">
+          {t('sale.creditOverride', {
+            name: s.creditOverride.by.name,
+            reason: s.creditOverride.reason,
+          })}
+        </p>
+      ) : null}
       {s.void ? (
         <p className="alert" role="status">
           {t('sale.voidedNotice', {
@@ -71,7 +89,7 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
         <SaleLines sale={s} />
       </section>
       {s.status === 'completed' && can('sale:void') ? (
-        <VoidForm saleId={s.id} onMessage={setVoidMessage} />
+        <VoidForm saleId={s.id} due={s.duePoisha} onMessage={setVoidMessage} />
       ) : null}
     </div>
   );
@@ -79,9 +97,11 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
 
 function VoidForm({
   saleId,
+  due,
   onMessage,
 }: {
   saleId: string;
+  due: number;
   onMessage: (message: Message) => void;
 }) {
   const t = useT();
@@ -110,6 +130,7 @@ function VoidForm({
     <section className="card stack">
       <h2>{t('sale.void.title')}</h2>
       <p className="muted">{t('sale.void.hint')}</p>
+      {due > 0 ? <p className="muted">{t('sale.void.dueHint')}</p> : null}
       <form
         className="stack"
         noValidate

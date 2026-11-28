@@ -17,6 +17,11 @@ export const PERMISSIONS = [
   'sale:create',
   'sale:read',
   'sale:void',
+  'sale:credit-override',
+  'customer:read',
+  'customer:write',
+  'customer:credit-limit',
+  'due:collect',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -33,8 +38,13 @@ export const ROLE_PERMISSIONS: Readonly<Record<MembershipRole, readonly Permissi
     'sale:create',
     'sale:read',
     'sale:void',
+    'sale:credit-override',
+    'customer:read',
+    'customer:write',
+    'customer:credit-limit',
+    'due:collect',
   ],
-  // Stock changes and voids are "manager and above" (docs/ROADMAP.md).
+  // Stock changes, voids, credit limits and overrides are "manager and above".
   manager: [
     'tenant:read',
     'staff:read',
@@ -45,10 +55,25 @@ export const ROLE_PERMISSIONS: Readonly<Record<MembershipRole, readonly Permissi
     'sale:create',
     'sale:read',
     'sale:void',
+    'sale:credit-override',
+    'customer:read',
+    'customer:write',
+    'customer:credit-limit',
+    'due:collect',
   ],
   // Cashiers sell and read products, stock and sales; they cannot change stock
   // directly or void a sale.
-  cashier: ['tenant:read', 'catalog:read', 'stock:read', 'sale:create', 'sale:read'],
+  // They add customers at the counter and collect dues, but cannot set credit limits.
+  cashier: [
+    'tenant:read',
+    'catalog:read',
+    'stock:read',
+    'sale:create',
+    'sale:read',
+    'customer:read',
+    'customer:write',
+    'due:collect',
+  ],
 };
 
 export function permissionsFor(role: MembershipRole): readonly Permission[] {

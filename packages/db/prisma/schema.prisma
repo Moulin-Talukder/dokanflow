@@ -68,14 +68,18 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  managedByTenant Tenant?         @relation("ManagedUsers", fields: [managedByTenantId], references: [id], onDelete: Restrict)
-  lastTenant      Tenant?         @relation("LastTenant", fields: [lastTenantId], references: [id], onDelete: SetNull)
+  managedByTenant Tenant?               @relation("ManagedUsers", fields: [managedByTenantId], references: [id], onDelete: Restrict)
+  lastTenant      Tenant?               @relation("LastTenant", fields: [lastTenantId], references: [id], onDelete: SetNull)
   memberships     Membership[]
   refreshTokens   RefreshToken[]
   sessions        AuthSession[]
   stockMovements  StockMovement[]
-  salesCashiered  Sale[]          @relation("SaleCashier")
-  salesVoided     Sale[]          @relation("SaleVoidedBy")
+  salesCashiered  Sale[]                @relation("SaleCashier")
+  salesVoided     Sale[]                @relation("SaleVoidedBy")
+  salesOverridden Sale[]                @relation("SaleCreditOverride")
+  ledgerEntries   CustomerLedgerEntry[]
+  duePayments     DuePayment[]
+  paymentIntents  PaymentIntent[]
 
   @@map("users")
 }
@@ -98,6 +102,7 @@ model Tenant {
   products        Product[]
   invoiceCounter  InvoiceCounter?
   idempotencyKeys IdempotencyKey[]
+  customers       Customer[]
 
   @@map("tenants")
 }
@@ -341,34 +346,42 @@ enum DiscountType {
 /// Tenant-scoped (RLS). Immutable once written, except the void columns.
 /// Totals are verified against the lines and payments at commit (deferred trigger).
 model Sale {
-  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId           String        @map("tenant_id") @db.Uuid
-  branchId           String        @map("branch_id") @db.Uuid
+  id                     String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId               String        @map("tenant_id") @db.Uuid
+  branchId               String        @map("branch_id") @db.Uuid
   /// Sequential per tenant, from invoice_counters; shown as INV-000123.
-  invoiceNo          Int           @map("invoice_no")
-  status             SaleStatus    @default(completed)
-  cashierUserId      String        @map("cashier_user_id") @db.Uuid
-  subtotalPoisha     Int           @map("subtotal_poisha")
-  lineDiscountPoisha Int           @map("line_discount_poisha")
+  invoiceNo              Int           @map("invoice_no")
+  status                 SaleStatus    @default(completed)
+  cashierUserId          String        @map("cashier_user_id") @db.Uuid
+  subtotalPoisha         Int           @map("subtotal_poisha")
+  lineDiscountPoisha     Int           @map("line_discount_poisha")
   /// The whole-sale discount as entered (amount in poisha, or percent in basis points).
-  saleDiscountType   DiscountType? @map("sale_discount_type")
-  saleDiscountValue  Int?          @map("sale_discount_value")
-  saleDiscountPoisha Int           @map("sale_discount_poisha")
+  saleDiscountType       DiscountType? @map("sale_discount_type")
+  saleDiscountValue      Int?          @map("sale_discount_value")
+  saleDiscountPoisha     Int           @map("sale_discount_poisha")
   /// VAT contained in the total.
-  taxPoisha          Int           @map("tax_poisha")
-  totalPoisha        Int           @map("total_poisha")
-  paidPoisha         Int           @map("paid_poisha")
-  duePoisha          Int           @map("due_poisha")
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  voidedAt           DateTime?     @map("voided_at") @db.Timestamptz(3)
-  voidedByUserId     String?       @map("voided_by_user_id") @db.Uuid
-  voidReason         String?       @map("void_reason")
+  taxPoisha              Int           @map("tax_poisha")
+  totalPoisha            Int           @map("total_poisha")
+  paidPoisha             Int           @map("paid_poisha")
+  duePoisha              Int           @map("due_poisha")
+  createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  voidedAt               DateTime?     @map("voided_at") @db.Timestamptz(3)
+  voidedByUserId         String?       @map("voided_by_user_id") @db.Uuid
+  voidReason             String?       @map("void_reason")
+  /// Required when any part is paid by due.
+  customerId             String?       @map("customer_id") @db.Uuid
+  /// An owner or manager accepted a due beyond the customer's credit limit.
+  creditOverrideByUserId String?       @map("credit_override_by_user_id") @db.Uuid
+  creditOverrideReason   String?       @map("credit_override_reason")
 
-  branch   Branch        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  cashier  User          @relation("SaleCashier", fields: [cashierUserId], references: [id], onDelete: Restrict)
-  voidedBy User?         @relation("SaleVoidedBy", fields: [voidedByUserId], references: [id], onDelete: Restrict)
-  items    SaleItem[]
-  payments SalePayment[]
+  branch           Branch                @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  cashier          User                  @relation("SaleCashier", fields: [cashierUserId], references: [id], onDelete: Restrict)
+  voidedBy         User?                 @relation("SaleVoidedBy", fields: [voidedByUserId], references: [id], onDelete: Restrict)
+  customer         Customer?             @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  creditOverrideBy User?                 @relation("SaleCreditOverride", fields: [creditOverrideByUserId], references: [id], onDelete: Restrict)
+  items            SaleItem[]
+  payments         SalePayment[]
+  ledgerEntries    CustomerLedgerEntry[]
 
   @@unique([tenantId, invoiceNo])
   /// Target for composite (tenant_id, sale_id) foreign keys.
@@ -418,6 +431,8 @@ model SalePayment {
   /// Cash handed over, and the change given back (cash only).
   tenderedPoisha Int?          @map("tendered_poisha")
   changePoisha   Int?          @map("change_poisha")
+  /// Card or wallet reference typed by the cashier, e.g. a bKash transaction ID.
+  reference      String?
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   sale Sale @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
@@ -452,4 +467,186 @@ model IdempotencyKey {
 
   @@id([tenantId, scope, key])
   @@map("idempotency_keys")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5: customers, dues and payments
+// The ledger trigger, CHECK constraints, privileges, the callback lookup policy
+// and the extended consistency checks live in the migration SQL.
+// ---------------------------------------------------------------------------
+
+enum LedgerEntryType {
+  sale_due
+  payment
+  sale_void
+
+  @@map("ledger_entry_type")
+}
+
+enum DuePaymentMethod {
+  cash
+  card
+  mobile_wallet
+  online
+
+  @@map("due_payment_method")
+}
+
+enum PaymentIntentStatus {
+  pending
+  succeeded
+  failed
+  cancelled
+
+  @@map("payment_intent_status")
+}
+
+/// Tenant-scoped (RLS). Archived, never deleted.
+model Customer {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  name              String
+  /// Normalized E.164 (+8801XXXXXXXXX); unique per shop.
+  phone             String
+  address           String?
+  /// Null: no limit. 0: no credit.
+  creditLimitPoisha Int?      @map("credit_limit_poisha")
+  archivedAt        DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant         Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  balance        CustomerBalance?
+  ledgerEntries  CustomerLedgerEntry[]
+  duePayments    DuePayment[]
+  sales          Sale[]
+  paymentIntents PaymentIntent[]
+
+  @@unique([tenantId, phone])
+  /// Target for composite (tenant_id, customer_id) foreign keys.
+  @@unique([tenantId, id])
+  @@index([tenantId, name])
+  @@map("customers")
+}
+
+/// Tenant-scoped (RLS). Read-only for app_user: written only by the ledger
+/// trigger, so it always equals the sum of the customer's ledger entries.
+model CustomerBalance {
+  tenantId      String   @map("tenant_id") @db.Uuid
+  customerId    String   @map("customer_id") @db.Uuid
+  /// What the customer owes; negative is store credit.
+  balancePoisha Int      @map("balance_poisha")
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+
+  @@id([tenantId, customerId])
+  @@unique([customerId])
+  @@map("customer_balances")
+}
+
+/// Tenant-scoped (RLS). Append-only. A BEFORE INSERT trigger applies the amount to
+/// customer_balances and sets balance_after_poisha.
+model CustomerLedgerEntry {
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String          @map("tenant_id") @db.Uuid
+  customerId         String          @map("customer_id") @db.Uuid
+  type               LedgerEntryType
+  /// Signed: sale_due > 0; payment and sale_void < 0.
+  amountPoisha       Int             @map("amount_poisha")
+  /// Set by the trigger; any value supplied on insert is overwritten.
+  balanceAfterPoisha Int             @default(0) @map("balance_after_poisha")
+  saleId             String?         @map("sale_id") @db.Uuid
+  duePaymentId       String?         @map("due_payment_id") @db.Uuid
+  /// A confirmed online payment may leave store credit; nothing else may overpay.
+  allowsCredit       Boolean         @default(false) @map("allows_credit")
+  note               String?
+  actorUserId        String          @map("actor_user_id") @db.Uuid
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer   Customer    @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  sale       Sale?       @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+  duePayment DuePayment? @relation(fields: [tenantId, duePaymentId], references: [tenantId, id], onDelete: Restrict)
+  actor      User        @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  /// A sale's due is charged once and reversed once.
+  @@unique([saleId, type])
+  /// One ledger entry per due payment.
+  @@unique([tenantId, duePaymentId])
+  @@index([tenantId, customerId, createdAt])
+  @@map("customer_ledger_entries")
+}
+
+/// Tenant-scoped (RLS). Append-only. Each has exactly one ledger entry (deferred check).
+model DuePayment {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String           @map("tenant_id") @db.Uuid
+  customerId       String           @map("customer_id") @db.Uuid
+  method           DuePaymentMethod
+  amountPoisha     Int              @map("amount_poisha")
+  reference        String?
+  /// Set for online payments; unique, so one intent can only ever pay once.
+  paymentIntentId  String?          @map("payment_intent_id") @db.Uuid
+  receivedByUserId String           @map("received_by_user_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer      Customer             @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  paymentIntent PaymentIntent?       @relation(fields: [tenantId, paymentIntentId], references: [tenantId, id], onDelete: Restrict)
+  receivedBy    User                 @relation(fields: [receivedByUserId], references: [id], onDelete: Restrict)
+  ledgerEntry   CustomerLedgerEntry?
+
+  @@unique([tenantId, id])
+  /// One intent can only ever pay once.
+  @@unique([tenantId, paymentIntentId])
+  @@index([tenantId, customerId])
+  @@map("due_payments")
+}
+
+/// Tenant-scoped (RLS), plus a lookup policy by tran_id for provider callbacks,
+/// which arrive without a tenant context. tran_id is random and unguessable.
+model PaymentIntent {
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String              @map("tenant_id") @db.Uuid
+  customerId         String              @map("customer_id") @db.Uuid
+  provider           String
+  /// Our transaction id, sent to the provider; globally unique.
+  tranId             String              @unique @map("tran_id")
+  amountPoisha       Int                 @map("amount_poisha")
+  currency           String              @default("BDT")
+  status             PaymentIntentStatus @default(pending)
+  gatewayUrl         String              @map("gateway_url")
+  providerSessionKey String?             @map("provider_session_key")
+  /// The provider's validation id, once the payment is confirmed.
+  valId              String?             @map("val_id")
+  createdByUserId    String              @map("created_by_user_id") @db.Uuid
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt        DateTime?           @map("completed_at") @db.Timestamptz(3)
+
+  customer   Customer          @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  createdBy  User              @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  duePayment DuePayment?
+  callbacks  PaymentCallback[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, customerId, createdAt])
+  @@map("payment_intents")
+}
+
+/// Tenant-scoped (RLS). Append-only log of every callback for a known intent, and
+/// what we did with it. Callbacks for unknown transactions are only logged.
+model PaymentCallback {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  paymentIntentId String   @map("payment_intent_id") @db.Uuid
+  /// ipn, success, fail or cancel.
+  kind            String
+  payload         Json
+  /// e.g. confirmed, already_confirmed, rejected_mismatch, not_valid.
+  outcome         String
+  receivedAt      DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  intent PaymentIntent @relation(fields: [tenantId, paymentIntentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, paymentIntentId])
+  @@map("payment_callbacks")
 }

@@ -23,6 +23,48 @@ describe('parseApiEnv', () => {
       RATE_LIMIT_SCALE: 1,
       AUTH_COOKIE_SECURE: false,
       AUTH_COOKIE_SAMESITE: 'strict',
+      PAYMENT_PROVIDER: 'mock',
+      API_PUBLIC_URL: 'http://localhost:4000',
+      WEB_PUBLIC_URL: 'http://localhost:3000',
+    });
+  });
+
+  describe('payments', () => {
+    it('refuses the mock provider in production', () => {
+      expect(() =>
+        parseApiEnv({
+          ...valid,
+          NODE_ENV: 'production',
+          JWT_ACCESS_SECRET: 'kQ3v9Zs1Lr8XbN2wTe5YpHc7Ud0Mg4Ja6Fi1Ow8Rx3Vt5Bn9Ky2Lq7Pz0Sm4Gh6D',
+          API_CORS_ORIGINS: 'https://app.example.com',
+        }),
+      ).toThrow(/PAYMENT_PROVIDER: The mock payment provider cannot be used in production/);
+    });
+
+    it('requires both SSLCommerz credentials, without echoing them', () => {
+      let message = '';
+      try {
+        parseApiEnv({
+          ...valid,
+          PAYMENT_PROVIDER: 'sslcommerz',
+          SSLCOMMERZ_STORE_ID: 'store-id-value',
+        });
+      } catch (error) {
+        message = error instanceof EnvValidationError ? error.message : '';
+      }
+      expect(message).toMatch(/SSLCOMMERZ_STORE_PASSWORD: Required/);
+      expect(message).not.toMatch(/SSLCOMMERZ_STORE_ID:/);
+      expect(message).not.toContain('store-id-value');
+    });
+
+    it('normalizes the public URLs to origins', () => {
+      const env = parseApiEnv({
+        ...valid,
+        API_PUBLIC_URL: 'https://api.example.com/',
+        WEB_PUBLIC_URL: 'https://app.example.com/some/path',
+      });
+      expect(env.API_PUBLIC_URL).toBe('https://api.example.com');
+      expect(env.WEB_PUBLIC_URL).toBe('https://app.example.com');
     });
   });
 
@@ -82,6 +124,9 @@ describe('parseApiEnv', () => {
       JWT_ACCESS_SECRET: 'kQ3v9Zs1Lr8XbN2wTe5YpHc7Ud0Mg4Ja6Fi1Ow8Rx3Vt5Bn9Ky2Lq7Pz0Sm4Gh6D',
       NODE_ENV: 'production',
       API_CORS_ORIGINS: 'https://app.example.com',
+      PAYMENT_PROVIDER: 'sslcommerz',
+      SSLCOMMERZ_STORE_ID: 'sandbox-store',
+      SSLCOMMERZ_STORE_PASSWORD: 'sandbox-password',
     };
 
     it('defaults Secure to true in production and false in development', () => {
@@ -123,6 +168,9 @@ describe('parseApiEnv', () => {
       ...valid,
       NODE_ENV: 'production',
       API_CORS_ORIGINS: 'https://app.example.com',
+      PAYMENT_PROVIDER: 'sslcommerz',
+      SSLCOMMERZ_STORE_ID: 'sandbox-store',
+      SSLCOMMERZ_STORE_PASSWORD: 'sandbox-password',
     };
 
     it('refuses to start with the .env.example secret', () => {

@@ -208,7 +208,13 @@ describe('sales (integration)', () => {
         vatRateBp: 750,
       });
       expect(sale.payments).toEqual([
-        { method: 'cash', amountPoisha: 32725, tenderedPoisha: 50_000, changePoisha: 17_275 },
+        {
+          method: 'cash',
+          amountPoisha: 32725,
+          tenderedPoisha: 50_000,
+          changePoisha: 17_275,
+          reference: null,
+        },
       ]);
 
       expect(await stockOf(owner.accessToken, rice.id)).toBe(3500);

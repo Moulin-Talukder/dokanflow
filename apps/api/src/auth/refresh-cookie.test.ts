@@ -12,7 +12,14 @@ describe('refreshCookieConfig', () => {
 
   it('production: __Host- prefix with Path=/ and no Domain', () => {
     const { name, options } = refreshCookieConfig(
-      testEnv({ NODE_ENV: 'production', API_CORS_ORIGINS: 'https://app.example.com' }),
+      testEnv({
+        NODE_ENV: 'production',
+        API_CORS_ORIGINS: 'https://app.example.com',
+        // Production refuses the mock payment provider.
+        PAYMENT_PROVIDER: 'sslcommerz',
+        SSLCOMMERZ_STORE_ID: 'sandbox-store',
+        SSLCOMMERZ_STORE_PASSWORD: 'sandbox-password',
+      }),
     );
     expect(name).toBe('__Host-dokanflow_rt');
     expect(options).toEqual({ httpOnly: true, secure: true, sameSite: 'strict', path: '/' });

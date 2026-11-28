@@ -25,6 +25,13 @@ export const VALIDATION_MESSAGES_EN = {
   'validation.idempotencyKey': 'Send an Idempotency-Key header (8–100 letters, digits, - or _)',
   'validation.date': 'Use a date like 2026-11-27',
   'validation.paymentShort': 'The amount received is less than the total',
+  'validation.reference': 'Use letters, digits, spaces, dots, dashes or slashes',
+  'validation.onePaymentForm': 'Send either payment or payments, not both',
+  'validation.duplicatePaymentMethod': 'Use each payment method at most once',
+  'validation.paymentsMismatch': 'The payments must add up to the total',
+  'validation.customerRequired': 'Choose a customer for a sale with a due amount',
+  'validation.dateRange': 'The end date must not be before the start date',
+  'validation.onlineMin': 'Online payments must be at least ৳10.00',
 } as const;
 
 export type ValidationMessageKey = keyof typeof VALIDATION_MESSAGES_EN;

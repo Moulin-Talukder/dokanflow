@@ -3,13 +3,15 @@ import { Prisma, type TransactionClient, withDbContext } from '@dokanflow/db';
 import {
   applyStockDelta,
   calculateSale,
-  cashChangePoisha,
+  checkCreditLimit,
   type CreateSaleRequest,
   type Discount,
   formatInvoiceNumber,
   formatPoisha,
+  hasPermission,
   parseInvoiceNumber,
   type ProductUnit,
+  resolveSalePayments,
   type Sale,
   type SaleListQuery,
   type SaleListResponse,
@@ -61,6 +63,8 @@ function discountFromColumns(
 const saleInclude = {
   cashier: { select: { id: true, name: true } },
   voidedBy: { select: { id: true, name: true } },
+  customer: { select: { id: true, name: true, phone: true } },
+  creditOverrideBy: { select: { id: true, name: true } },
   items: { orderBy: { lineNo: 'asc' } },
   payments: { orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.SaleInclude;
@@ -77,10 +81,13 @@ export class SalesService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Creates a cash sale in one transaction: claim the idempotency key, lock the
-   * products (in id order, so concurrent sales cannot deadlock), check stock,
-   * recalculate totals from current prices, allocate the next invoice number,
-   * then write the sale, its lines, the payment and the sale stock movements.
+   * Creates a sale in one transaction: claim the idempotency key, lock the products
+   * (in id order, so concurrent sales cannot deadlock), check stock, recalculate
+   * totals from current prices, resolve the payment split, lock the customer and
+   * check their credit limit if part is on due, allocate the next invoice number,
+   * then write the sale, its lines, payments, stock movements and the due's ledger
+   * entry. Lock order is always products, then customer, then (in the ledger
+   * trigger) the customer's balance.
    */
   async create(
     auth: AuthContext,
@@ -201,12 +208,20 @@ export class SalesService {
         `Prices have changed: the total is now ${formatPoisha(totals.totalPoisha)}`,
       );
     }
-    const change = cashChangePoisha(totals.totalPoisha, input.payment.tenderedPoisha);
-    if (change === null) {
+    const settlement = resolveSalePayments(totals.totalPoisha, input);
+    if (!settlement.ok) {
       throw new RequestValidationException([
-        { path: 'payment.tenderedPoisha', message: validationMessageEn('validation.paymentShort') },
+        settlement.error === 'amounts_do_not_match_total'
+          ? { path: 'payments', message: validationMessageEn('validation.paymentsMismatch') }
+          : {
+              path: input.payment
+                ? 'payment.tenderedPoisha'
+                : `payments.${String(Math.max(0, input.payments?.findIndex((p) => p.method === 'cash') ?? 0))}.tenderedPoisha`,
+              message: validationMessageEn('validation.paymentShort'),
+            },
       ]);
     }
+    const creditOverride = await this.checkCustomer(tx, auth, input, settlement.duePoisha);
 
     // Next invoice number: one row per tenant, locked until commit, rolled back with
     // the sale on failure, so numbers are sequential with no gaps or duplicates.
@@ -230,8 +245,11 @@ export class SalesService {
         saleDiscountPoisha: totals.saleDiscountPoisha,
         taxPoisha: totals.taxPoisha,
         totalPoisha: totals.totalPoisha,
-        paidPoisha: totals.totalPoisha,
-        duePoisha: 0,
+        paidPoisha: settlement.paidPoisha,
+        duePoisha: settlement.duePoisha,
+        customerId: input.customerId,
+        creditOverrideByUserId: creditOverride ? auth.userId : null,
+        creditOverrideReason: creditOverride?.reason ?? null,
       },
       select: { id: true },
     });
@@ -263,16 +281,32 @@ export class SalesService {
       }),
     });
 
-    await tx.salePayment.create({
-      data: {
+    await tx.salePayment.createMany({
+      data: settlement.payments.map((p) => ({
         tenantId: auth.tenantId,
         saleId: sale.id,
-        method: 'cash',
-        amountPoisha: totals.totalPoisha,
-        tenderedPoisha: input.payment.tenderedPoisha,
-        changePoisha: change,
-      },
+        method: p.method,
+        amountPoisha: p.amountPoisha,
+        tenderedPoisha: p.tenderedPoisha,
+        changePoisha: p.changePoisha,
+        reference: p.reference,
+      })),
     });
+
+    // The due goes on the customer's ledger; the trigger updates their balance.
+    if (settlement.duePoisha > 0 && input.customerId !== null) {
+      await tx.customerLedgerEntry.create({
+        data: {
+          tenantId: auth.tenantId,
+          customerId: input.customerId,
+          type: 'sale_due',
+          amountPoisha: settlement.duePoisha,
+          saleId: sale.id,
+          note: `Sale ${formatInvoiceNumber(counter.last_value)}`,
+          actorUserId: auth.userId,
+        },
+      });
+    }
 
     // Stock out, in product-id order (the order the products were locked in).
     const lines = [...input.lines].sort((a, b) => (a.productId < b.productId ? -1 : 1));
@@ -289,6 +323,63 @@ export class SalesService {
       })),
     });
     return sale.id;
+  }
+
+  /**
+   * Validates the sale's customer and, for a due, the credit limit. The customer
+   * row is locked so two dues for one customer are checked one after the other.
+   * Returns the override to record, or null when none was needed.
+   */
+  private async checkCustomer(
+    tx: TransactionClient,
+    auth: AuthContext,
+    input: CreateSaleRequest,
+    duePoisha: number,
+  ): Promise<{ reason: string } | null> {
+    if (input.customerId === null) {
+      if (duePoisha > 0) {
+        throw new RequestValidationException([
+          { path: 'customerId', message: validationMessageEn('validation.customerRequired') },
+        ]);
+      }
+      return null;
+    }
+    const [customer] = await tx.$queryRaw<
+      { id: string; credit_limit_poisha: number | null; archived_at: Date | null }[]
+    >`
+      SELECT id, credit_limit_poisha, archived_at FROM customers
+      WHERE tenant_id = ${auth.tenantId}::uuid AND id = ${input.customerId}::uuid
+      FOR NO KEY UPDATE`;
+    if (!customer) throw new NotFoundException('Customer not found');
+    if (customer.archived_at !== null) {
+      throw new ConflictException('This customer is archived');
+    }
+    if (duePoisha === 0) return null;
+
+    const [balance] = await tx.$queryRaw<{ balance_poisha: number }[]>`
+      SELECT balance_poisha FROM customer_balances
+      WHERE tenant_id = ${auth.tenantId}::uuid AND customer_id = ${customer.id}::uuid`;
+    const check = checkCreditLimit({
+      balancePoisha: balance?.balance_poisha ?? 0,
+      duePoisha,
+      creditLimitPoisha: customer.credit_limit_poisha,
+    });
+    if (check.ok) return null;
+
+    const message = `This due takes the balance to ${formatPoisha(check.balanceAfterPoisha)}, above the credit limit of ${formatPoisha(check.creditLimitPoisha)}`;
+    if (input.creditOverride === null) {
+      throw new ApiHttpException(409, 'CREDIT_LIMIT_EXCEEDED', message, [
+        { path: 'creditOverride', message },
+      ]);
+    }
+    if (!hasPermission(auth.role, 'sale:credit-override')) {
+      throw new ApiHttpException(
+        403,
+        'FORBIDDEN',
+        'Only an owner or manager can go over a credit limit',
+      );
+    }
+    return input.creditOverride;
   }
 
   async get(auth: AuthContext, saleId: string): Promise<Sale> {
@@ -318,8 +409,8 @@ export class SalesService {
       ...(query.from || query.to ? { createdAt } : {}),
     };
     return withDbContext(this.prisma.client, auth, async (tx) => {
-      const [rows, total] = await Promise.all([
-        tx.sale.findMany({
+      const [rows, total] = [
+        await tx.sale.findMany({
           where,
           include: {
             cashier: { select: { id: true, name: true } },
@@ -329,8 +420,8 @@ export class SalesService {
           take: query.pageSize,
           skip: (query.page - 1) * query.pageSize,
         }),
-        tx.sale.count({ where }),
-      ]);
+        await tx.sale.count({ where }),
+      ];
       return {
         items: rows.map((s) => ({
           id: s.id,
@@ -350,17 +441,25 @@ export class SalesService {
   }
 
   /**
-   * Voids a completed sale: restores its stock with sale_void movements and marks
-   * it voided, keeping it for the record. The sale row is locked first, so
+   * Voids a completed sale: restores its stock with sale_void movements, reverses
+   * any due on the customer's ledger and marks it voided, keeping it for the record. The sale row is locked first, so
    * concurrent voids cannot restore stock twice.
    */
   async void(auth: AuthContext, saleId: string, input: VoidSaleRequest): Promise<Sale> {
     try {
       await withDbContext(this.prisma.client, auth, async (tx) => {
         const [sale] = await tx.$queryRaw<
-          { id: string; status: string; branch_id: string; invoice_no: number }[]
+          {
+            id: string;
+            status: string;
+            branch_id: string;
+            invoice_no: number;
+            customer_id: string | null;
+            due_poisha: number;
+          }[]
         >`
-          SELECT id, status::text AS status, branch_id, invoice_no FROM sales
+          SELECT id, status::text AS status, branch_id, invoice_no, customer_id, due_poisha
+          FROM sales
           WHERE tenant_id = ${auth.tenantId}::uuid AND id = ${saleId}::uuid
           FOR UPDATE`;
         if (!sale) throw new NotFoundException('Sale not found');
@@ -399,6 +498,21 @@ export class SalesService {
             voidReason: input.reason,
           },
         });
+        // Reverse the due, once: the sale lock above serializes voids, and the
+        // database allows one sale_void entry per sale.
+        if (sale.due_poisha > 0 && sale.customer_id !== null) {
+          await tx.customerLedgerEntry.create({
+            data: {
+              tenantId: auth.tenantId,
+              customerId: sale.customer_id,
+              type: 'sale_void',
+              amountPoisha: -sale.due_poisha,
+              saleId,
+              note: `Void of ${formatInvoiceNumber(sale.invoice_no)}: ${input.reason}`,
+              actorUserId: auth.userId,
+            },
+          });
+        }
       });
     } catch (error) {
       if (error instanceof Error && 'getStatus' in error) throw error;
@@ -451,7 +565,13 @@ function toSale(sale: SaleWithRelations, shopName: string): Sale {
       amountPoisha: p.amountPoisha,
       tenderedPoisha: p.tenderedPoisha,
       changePoisha: p.changePoisha,
+      reference: p.reference,
     })),
+    customer: sale.customer,
+    creditOverride:
+      sale.creditOverrideBy && sale.creditOverrideReason
+        ? { by: sale.creditOverrideBy, reason: sale.creditOverrideReason }
+        : null,
     void:
       sale.status === 'voided' && sale.voidedAt && sale.voidedBy && sale.voidReason
         ? { at: sale.voidedAt.toISOString(), by: sale.voidedBy, reason: sale.voidReason }

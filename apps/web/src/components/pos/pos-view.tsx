@@ -21,14 +21,23 @@ import { useT } from '@/i18n/i18n';
 import { ApiRequestError } from '@/lib/api-error';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { errorMessage } from '@/lib/error-message';
+import { CustomerPicker } from './customer-picker';
 import {
   addToCart,
   type CartLine,
   emptyCart,
   evaluateCart,
+  type CartState,
   type LineIssue,
+  type PaymentIssue,
   saleIdempotencyKey,
 } from './cart';
+
+const PAYMENT_ISSUE_KEYS = {
+  invalid_amount: 'pos.payment.invalidAmount',
+  exceeds_total: 'pos.payment.exceedsTotal',
+  due_needs_customer: 'pos.payment.dueNeedsCustomer',
+} as const satisfies Record<PaymentIssue, string>;
 
 export function PosView() {
   const t = useT();
@@ -175,6 +184,9 @@ export function PosView() {
         }
         setStockIssues(issues);
         setError(Object.values(issues).join(' ') || errorMessage(e, t));
+      } else if (e instanceof ApiRequestError && e.body?.error.code === 'CREDIT_LIMIT_EXCEEDED') {
+        // The balance changed since the customer was picked: show the server's figures.
+        setError(t('pos.credit.refusedByServer', { message: e.body.error.message }));
       } else if (e instanceof ApiRequestError && e.body?.error.code === 'TOTAL_MISMATCH') {
         setError(t('pos.pricesChanged'));
         await refreshCartPrices();
@@ -223,6 +235,11 @@ export function PosView() {
   }
 
   const totals = evaluation.totals;
+  const setField = (field: keyof Omit<CartState, 'lines' | 'customer'>, value: string) => {
+    setCart((c) => ({ ...c, [field]: value }));
+    setError(null);
+  };
+  const cashChange = completed?.payments.find((p) => p.method === 'cash')?.changePoisha ?? null;
 
   return (
     <div className="pos">
@@ -308,9 +325,17 @@ export function PosView() {
         {completed ? (
           <div className="form-message form-message-success stack" role="status">
             <strong>{t('pos.completed', { invoice: completed.invoiceNumber })}</strong>
-            {completed.payments[0]?.changePoisha != null ? (
+            {cashChange !== null ? (
               <span className="pos-change">
-                {t('pos.changeDue', { amount: formatPoisha(completed.payments[0].changePoisha) })}
+                {t('pos.changeDue', { amount: formatPoisha(cashChange) })}
+              </span>
+            ) : null}
+            {completed.duePoisha > 0 && completed.customer ? (
+              <span>
+                {t('pos.dueRecorded', {
+                  amount: formatPoisha(completed.duePoisha),
+                  name: completed.customer.name,
+                })}
               </span>
             ) : null}
             <span className="row">
@@ -460,6 +485,118 @@ export function PosView() {
             {totals ? formatPoisha(totals.totalPoisha) : '—'}
           </dd>
         </dl>
+        <CustomerPicker
+          customer={cart.customer}
+          onChange={(customer) => {
+            setCart((c) => ({ ...c, customer, overrideReason: '' }));
+            setError(null);
+          }}
+        />
+        <fieldset className="pos-split stack-tight">
+          <legend>{t('pos.payment.split')}</legend>
+          <div className="pos-split-row">
+            <div className="field">
+              <label htmlFor="pos-card">{t('pos.payment.card')}</label>
+              <input
+                id="pos-card"
+                inputMode="decimal"
+                autoComplete="off"
+                value={cart.cardInput}
+                onChange={(e) => {
+                  setField('cardInput', e.target.value);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pos-card-ref">{t('pos.payment.cardReference')}</label>
+              <input
+                id="pos-card-ref"
+                autoComplete="off"
+                value={cart.cardReference}
+                onChange={(e) => {
+                  setField('cardReference', e.target.value);
+                }}
+              />
+            </div>
+          </div>
+          <div className="pos-split-row">
+            <div className="field">
+              <label htmlFor="pos-wallet">{t('pos.payment.wallet')}</label>
+              <input
+                id="pos-wallet"
+                inputMode="decimal"
+                autoComplete="off"
+                value={cart.walletInput}
+                onChange={(e) => {
+                  setField('walletInput', e.target.value);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pos-wallet-ref">{t('pos.payment.walletReference')}</label>
+              <input
+                id="pos-wallet-ref"
+                autoComplete="off"
+                placeholder={t('pos.payment.walletReferenceHint')}
+                value={cart.walletReference}
+                onChange={(e) => {
+                  setField('walletReference', e.target.value);
+                }}
+              />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="pos-due">{t('pos.payment.due')}</label>
+            <input
+              id="pos-due"
+              inputMode="decimal"
+              autoComplete="off"
+              value={cart.dueInput}
+              onChange={(e) => {
+                setField('dueInput', e.target.value);
+              }}
+            />
+          </div>
+          {evaluation.paymentIssue ? (
+            <p className="field-error" role="alert">
+              {t(PAYMENT_ISSUE_KEYS[evaluation.paymentIssue])}
+            </p>
+          ) : null}
+        </fieldset>
+
+        {evaluation.creditExceeded ? (
+          <div className="form-message form-message-error stack-tight" role="alert">
+            <span>
+              {t('pos.credit.exceeded', {
+                after: formatPoisha(evaluation.creditExceeded.balanceAfterPoisha),
+                limit: formatPoisha(evaluation.creditExceeded.creditLimitPoisha),
+              })}
+            </span>
+            {can('sale:credit-override') ? (
+              <div className="field">
+                <label htmlFor="pos-override">{t('pos.credit.overrideReason')}</label>
+                <input
+                  id="pos-override"
+                  autoComplete="off"
+                  value={cart.overrideReason}
+                  onChange={(e) => {
+                    setField('overrideReason', e.target.value);
+                  }}
+                />
+                <p className="hint">{t('pos.credit.overrideHint')}</p>
+              </div>
+            ) : (
+              <span>{t('pos.credit.askManager')}</span>
+            )}
+          </div>
+        ) : null}
+
+        <dl className="totals">
+          <dt>{t('pos.cashToCollect')}</dt>
+          <dd data-testid="pos-cash-due">
+            {evaluation.cashDuePoisha !== null ? formatPoisha(evaluation.cashDuePoisha) : '—'}
+          </dd>
+        </dl>
         <div className="field">
           <label htmlFor="pos-cash">{t('pos.cashReceived')}</label>
           <input
@@ -469,7 +606,7 @@ export function PosView() {
             value={cart.cashInput}
             aria-invalid={evaluation.cashShort ? true : undefined}
             onChange={(e) => {
-              setCart((c) => ({ ...c, cashInput: e.target.value }));
+              setField('cashInput', e.target.value);
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {

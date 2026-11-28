@@ -6,6 +6,12 @@ export type {
   AuthSession,
   Branch,
   Category,
+  Customer,
+  CustomerBalance,
+  CustomerLedgerEntry,
+  DuePayment,
+  PaymentCallback,
+  PaymentIntent,
   Membership,
   Product,
   IdempotencyKey,
@@ -21,7 +27,10 @@ export type {
 } from './generated/prisma/client.js';
 export {
   DiscountType,
+  DuePaymentMethod,
+  LedgerEntryType,
   MembershipRole,
+  PaymentIntentStatus,
   PaymentMethod,
   ProductUnit,
   SaleStatus,

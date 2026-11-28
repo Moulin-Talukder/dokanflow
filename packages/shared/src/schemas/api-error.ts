@@ -20,6 +20,10 @@ export const apiErrorCodeSchema = z.enum([
   'IDEMPOTENCY_KEY_REUSED',
   /** The sale has already been voided. */
   'ALREADY_VOIDED',
+  /** The due would take the customer above their credit limit. */
+  'CREDIT_LIMIT_EXCEEDED',
+  /** A collection larger than what the customer owes. */
+  'OVERPAYMENT',
   'TOO_MANY_REQUESTS',
   'SERVICE_UNAVAILABLE',
   'INTERNAL_ERROR',

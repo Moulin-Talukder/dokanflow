@@ -95,14 +95,26 @@ describe('createSaleRequestSchema', () => {
     });
   });
 
-  it('rejects an empty cart, a repeated product and non-cash payments (for now)', () => {
+  it('rejects an empty cart, a repeated product and an unknown payment method', () => {
     expect(createSaleRequestSchema.safeParse({ ...base, lines: [] }).success).toBe(false);
     expect(
       createSaleRequestSchema.safeParse({ ...base, lines: [base.lines[0], base.lines[0]] }).success,
     ).toBe(false);
     expect(
-      createSaleRequestSchema.safeParse({ ...base, payment: { method: 'card', tenderedPoisha: 1 } })
-        .success,
+      createSaleRequestSchema.safeParse({
+        ...base,
+        payment: { method: 'cheque', tenderedPoisha: 1 },
+      }).success,
     ).toBe(false);
+  });
+
+  it('accepts card, mobile wallet and due since Phase 5', () => {
+    for (const payment of [
+      { method: 'card' },
+      { method: 'mobile_wallet', reference: 'BK1' },
+      { method: 'due' },
+    ]) {
+      expect(createSaleRequestSchema.safeParse({ ...base, payment }).success).toBe(true);
+    }
   });
 });

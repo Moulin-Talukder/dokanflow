@@ -65,6 +65,15 @@ Multi-tenant POS and inventory SaaS for small Bangladeshi retail businesses (dok
 - **Financial rows are immutable.** Correct a sale by voiding it (`sale_void` movements), never by updating or deleting rows.
 - **Errors that concern specific fields** carry `issues` (e.g. `lines.2.quantity`) on `ApiHttpException`, so the UI can point at the right line.
 
+### Code conventions established in Phase 5
+
+- **Customer balances only change by inserting `customer_ledger_entries`.** The trigger applies them to `customer_balances` (read-only for `app_user`) and refuses overpayment. Lock the customer row (`FOR NO KEY UPDATE`) before checking a balance; in a sale, lock products first, then the customer.
+- **Payments at the POS go through `resolveSalePayments`** and credit limits through `checkCreditLimit` (`@dokanflow/shared`). A due always needs a customer; overriding a limit needs `sale:credit-override` and a reason.
+- **Online payments are recorded only by `PaymentsService.confirm`**, after `PaymentProvider.validate` and a match on tran_id, amount and currency. Never trust a redirect or callback body. Provider calls happen outside database transactions.
+- **Callbacks find their intent** through `app.payment_tran_id` (read-only lookup policy), then switch to the intent's tenant context for writes.
+- **Inside a transaction, run queries one after another**, never `Promise.all` on `tx`: they share one connection, and node-postgres 9 rejects concurrent queries on a client.
+- **Provider config:** `PAYMENT_PROVIDER` (`mock` or `sslcommerz`). The SSLCommerz hosts are fixed to the sandbox in code; the mock is refused in production.
+
 ## Core rules (non-negotiable)
 
 1. **Strict TypeScript.** `strict: true` everywhere, no `any`. Use `unknown` and narrow it.

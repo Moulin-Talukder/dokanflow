@@ -29,10 +29,53 @@ export type SaleLineRequest = z.infer<typeof saleLineRequestSchema>;
  * How the sale is paid. Phase 4 accepts cash only, paid in full; card, mobile
  * wallet and due are added in Phase 5 as more members of this union.
  */
+/** Card or wallet reference typed by the cashier, e.g. a bKash transaction ID. */
+const paymentReference = z
+  .string()
+  .trim()
+  .max(64, 'validation.tooLong')
+  .regex(/^[\w./ -]*$/, 'validation.reference')
+  .transform((v) => (v === '' ? null : v))
+  .nullable()
+  .default(null);
+
+/**
+ * A single payment covering the whole total. Phase 4 accepted cash only; card,
+ * mobile wallet and due were added in Phase 5 as more members of this union, so
+ * existing clients keep working.
+ */
 export const salePaymentRequestSchema = z.discriminatedUnion('method', [
   z.object({ method: z.literal('cash'), tenderedPoisha: poisha }),
+  z.object({ method: z.literal('card'), reference: paymentReference }),
+  z.object({ method: z.literal('mobile_wallet'), reference: paymentReference }),
+  z.object({ method: z.literal('due') }),
 ]);
 export type SalePaymentRequest = z.infer<typeof salePaymentRequestSchema>;
+
+const positivePoisha = poisha.min(1, 'validation.positive');
+
+/** One part of a split payment. The amounts must add up to the sale total exactly. */
+export const salePaymentPartSchema = z.discriminatedUnion('method', [
+  z.object({ method: z.literal('cash'), amountPoisha: positivePoisha, tenderedPoisha: poisha }),
+  z.object({
+    method: z.literal('card'),
+    amountPoisha: positivePoisha,
+    reference: paymentReference,
+  }),
+  z.object({
+    method: z.literal('mobile_wallet'),
+    amountPoisha: positivePoisha,
+    reference: paymentReference,
+  }),
+  z.object({ method: z.literal('due'), amountPoisha: positivePoisha }),
+]);
+export type SalePaymentPart = z.infer<typeof salePaymentPartSchema>;
+
+/** An owner or manager accepting a due beyond the customer's credit limit. */
+export const creditOverrideSchema = z.object({
+  reason: z.string().trim().min(3, 'validation.reasonRequired').max(200, 'validation.tooLong'),
+});
+export type CreditOverride = z.infer<typeof creditOverrideSchema>;
 
 export const createSaleRequestSchema = z
   .object({
@@ -41,7 +84,13 @@ export const createSaleRequestSchema = z
       .min(1, 'validation.emptyCart')
       .max(200, 'validation.tooLarge'),
     saleDiscount: discountSchema.nullable().default(null),
-    payment: salePaymentRequestSchema,
+    /** Required when any part is paid by due. */
+    customerId: z.uuid().nullable().default(null),
+    /** Either one payment for the whole total… */
+    payment: salePaymentRequestSchema.optional(),
+    /** …or a split across methods (each method at most once). */
+    payments: z.array(salePaymentPartSchema).min(1).max(4).optional(),
+    creditOverride: creditOverrideSchema.nullable().default(null),
     /**
      * The total the cashier saw. The server recalculates from current prices and
      * refuses (409 TOTAL_MISMATCH) if they differ, so nobody is charged an amount
@@ -52,7 +101,18 @@ export const createSaleRequestSchema = z
   .refine((v) => new Set(v.lines.map((l) => l.productId)).size === v.lines.length, {
     path: ['lines'],
     message: 'validation.duplicateProduct',
-  });
+  })
+  .refine((v) => (v.payment === undefined) !== (v.payments === undefined), {
+    path: ['payments'],
+    message: 'validation.onePaymentForm',
+  })
+  .refine(
+    (v) => !v.payments || new Set(v.payments.map((p) => p.method)).size === v.payments.length,
+    {
+      path: ['payments'],
+      message: 'validation.duplicatePaymentMethod',
+    },
+  );
 export type CreateSaleRequest = z.infer<typeof createSaleRequestSchema>;
 export type CreateSaleInput = z.input<typeof createSaleRequestSchema>;
 
@@ -106,6 +166,7 @@ export const salePaymentSchema = z.object({
   amountPoisha: z.number().int(),
   tenderedPoisha: z.number().int().nullable(),
   changePoisha: z.number().int().nullable(),
+  reference: z.string().nullable(),
 });
 export type SalePayment = z.infer<typeof salePaymentSchema>;
 
@@ -133,6 +194,8 @@ export const saleSchema = saleSummarySchema.extend({
   duePoisha: z.number().int(),
   lines: z.array(saleLineSchema),
   payments: z.array(salePaymentSchema),
+  customer: z.object({ id: z.uuid(), name: z.string(), phone: z.string() }).nullable(),
+  creditOverride: z.object({ by: person, reason: z.string() }).nullable(),
   void: z.object({ at: z.iso.datetime(), by: person, reason: z.string() }).nullable(),
 });
 export type Sale = z.infer<typeof saleSchema>;

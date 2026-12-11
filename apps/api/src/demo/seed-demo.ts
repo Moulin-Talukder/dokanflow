@@ -4,7 +4,8 @@
  * Runs the API's own services in a Nest application context, so the demo data goes
  * through the same validation, locks and database triggers as real requests. It
  * needs MIGRATION_DATABASE_URL as well, only to move timestamps into the past and
- * set the demo flag. Safe to re-run: it stops if the demo account already exists.
+ * save the snapshot the worker resets to. Safe to re-run: it stops if the demo shop is
+ * complete. `pnpm demo:seed --refresh` rebuilds the shop's data and its snapshot.
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
@@ -60,11 +61,11 @@ async function main(): Promise<void> {
       },
       owner,
     );
-    const result = await seeder.run();
+    const result = await seeder.run({ refresh: process.argv.includes('--refresh') });
     console.log(
-      result === 'created'
+      result !== 'exists'
         ? `Demo shop ready. Log in as ${DEMO_ACCOUNT.email} / ${DEMO_ACCOUNT.password}`
-        : `The demo account ${DEMO_ACCOUNT.email} already exists; nothing to do.`,
+        : `The demo shop is already there; nothing to do (--refresh rebuilds it).`,
     );
   } finally {
     await owner.$disconnect();

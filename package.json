@@ -20,6 +20,7 @@
     "db:migrate": "pnpm --filter @dokanflow/db migrate:dev",
     "db:deploy": "pnpm --filter @dokanflow/db migrate:deploy",
     "demo:seed": "pnpm --filter @dokanflow/api build && pnpm --filter @dokanflow/api demo:seed",
+    "jobs:run-once": "turbo run build --filter=@dokanflow/worker --output-logs=errors-only && pnpm --filter @dokanflow/worker once",
     "db:test:create": "docker compose exec -T postgres psql -U postgres -d postgres -f /opt/dokanflow/test-database.sql",
     "db:test:deploy": "pnpm --filter @dokanflow/db migrate:deploy:test",
     "infra:up": "docker compose up -d --wait",

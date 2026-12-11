@@ -24,6 +24,8 @@ export const VALIDATION_MESSAGES_EN = {
   'validation.duplicateProduct': 'Each product can appear only once; change its quantity instead',
   'validation.idempotencyKey': 'Send an Idempotency-Key header (8–100 letters, digits, - or _)',
   'validation.date': 'Use a date like 2026-11-27',
+  'validation.time': 'Use a time like 08:00',
+  'validation.dateFuture': 'Choose today or an earlier date',
   'validation.paymentShort': 'The amount received is less than the total',
   'validation.reference': 'Use letters, digits, spaces, dots, dashes or slashes',
   'validation.onePaymentForm': 'Send either payment or payments, not both',

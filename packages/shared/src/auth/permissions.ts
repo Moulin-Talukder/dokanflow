@@ -22,6 +22,9 @@ export const PERMISSIONS = [
   'customer:write',
   'customer:credit-limit',
   'due:collect',
+  'report:read',
+  'report:run',
+  'report:settings',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -43,6 +46,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<MembershipRole, readonly Permissi
     'customer:write',
     'customer:credit-limit',
     'due:collect',
+    'report:read',
+    'report:run',
+    'report:settings',
   ],
   // Stock changes, voids, credit limits and overrides are "manager and above".
   manager: [
@@ -60,6 +66,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<MembershipRole, readonly Permissi
     'customer:write',
     'customer:credit-limit',
     'due:collect',
+    // Managers read reports; running one (it emails the owner) and the schedule are the owner's.
+    'report:read',
   ],
   // Cashiers sell and read products, stock and sales; they cannot change stock
   // directly or void a sale.

@@ -21,6 +21,9 @@ describe('role permissions', () => {
     'customer:write': { owner: true, manager: true, cashier: true },
     'customer:credit-limit': { owner: true, manager: true, cashier: false },
     'due:collect': { owner: true, manager: true, cashier: true },
+    'report:read': { owner: true, manager: true, cashier: false },
+    'report:run': { owner: true, manager: false, cashier: false },
+    'report:settings': { owner: true, manager: false, cashier: false },
   } as const;
 
   it('covers every permission in the expected matrix', () => {

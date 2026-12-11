@@ -10,6 +10,7 @@ Multi-tenant POS and inventory SaaS for small Bangladeshi retail businesses (dok
   - `apps/worker`: BullMQ workers (Node/TypeScript, shares Prisma and config with the API)
   - `packages/shared`: Zod schemas, DTO types, enums, money helpers and permission maps shared by web, api and worker
   - `packages/db`: Prisma schema, migrations, generated client and the `createPrismaClient` factory (used by api and worker)
+  - `packages/server`: server-side code shared by the API and the worker (job queues, file storage, sale and report reads, demo snapshots). Never import it from the web app
 - **Data:** PostgreSQL (with Row Level Security) and Redis (cache, rate limiting, BullMQ)
 - **Local dev:** Docker Compose (postgres, redis, plus the apps if wanted)
 - **CI:** GitHub Actions (lint, type-check, test, build)
@@ -81,6 +82,16 @@ Multi-tenant POS and inventory SaaS for small Bangladeshi retail businesses (dok
 - **Dark mode** is the `.dark` class on `<html>` (next-themes, system default). Every screen must work in both themes and from 390 px wide; grids that hold tables need `grid-cols-1` so they never grow past the viewport.
 - **The demo account** (`DEMO_ACCOUNT` in `packages/shared`, `users.is_demo`) is created only by `pnpm demo:seed`. Mark any endpoint that changes passwords, staff or shops with `@DeniedForDemo()`.
 - **The query cache is cleared when the session's user or shop changes**, synchronously in `AuthProvider` before the new session renders. Never clear it from an effect after pages have mounted.
+
+### Code conventions established in Phase 6
+
+- **Jobs are added through `JobQueues`** (`@dokanflow/server`) with ids from `jobIds`, and payloads hold ids only. In the API use `JobProducer`, after the request's row is committed as `pending`.
+- **Worker handlers** (`apps/worker/src/jobs`) get a `JobContext` and query only through `db.forShop(tenantId, ...)`. They parse their payload, can run twice without a second effect, and throw `UnrecoverableError` when retrying cannot help. `onExhausted` must not leave anything `pending`.
+- **Scheduled work is found by comparing Postgres with what should exist** (`apps/worker/src/scheduler.ts`), never by a repeating job per shop, so the long-running worker and the one-shot command behave the same.
+- **Days and times of a shop** go through `packages/shared/src/time/zone.ts` with the shop's `timezone`. Never add fixed offsets in new code.
+- **Emails** are queued as `email_deliveries` rows in the transaction that causes them, with a dedupe key. Never call the mailer from anywhere but the email handler.
+- **Files** go through `FileStorage` with a key fixed by their content's identity.
+- **New tables with shop data** must be cleared in `app_clear_demo_shop()`, and added to the snapshot (`packages/server/src/demo-snapshot.ts`) if the demo seed fills them.
 
 ## Core rules (non-negotiable)
 

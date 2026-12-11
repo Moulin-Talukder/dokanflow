@@ -155,7 +155,9 @@ export function LoginForm() {
             <SparklesIcon className="size-4 text-primary" aria-hidden />
             {t('demo.title')}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('demo.lead')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t('demo.lead')} {t('demo.resets')}
+          </p>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <dt className="text-muted-foreground">{t('demo.email')}</dt>
             <dd className="font-mono">{DEMO_ACCOUNT.email}</dd>

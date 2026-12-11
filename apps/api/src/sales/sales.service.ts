@@ -19,6 +19,7 @@ import {
   validationMessageEn,
   type VoidSaleRequest,
 } from '@dokanflow/shared';
+import { loadSale } from '@dokanflow/server';
 import type { AuthContext } from '../auth/auth-context.js';
 import { ApiHttpException } from '../common/api-http.exception.js';
 import { claimIdempotencyKey, completeIdempotencyKey, requestHash } from '../common/idempotency.js';
@@ -51,25 +52,6 @@ function discountColumns(discount: Discount | null): {
     ? { type: 'amount', value: discount.amountPoisha }
     : { type: 'percent', value: discount.percentBp };
 }
-
-function discountFromColumns(
-  type: 'amount' | 'percent' | null,
-  value: number | null,
-): Discount | null {
-  if (type === null || value === null) return null;
-  return type === 'amount' ? { type, amountPoisha: value } : { type, percentBp: value };
-}
-
-const saleInclude = {
-  cashier: { select: { id: true, name: true } },
-  voidedBy: { select: { id: true, name: true } },
-  customer: { select: { id: true, name: true, phone: true } },
-  creditOverrideBy: { select: { id: true, name: true } },
-  items: { orderBy: { lineNo: 'asc' } },
-  payments: { orderBy: { createdAt: 'asc' } },
-} satisfies Prisma.SaleInclude;
-
-type SaleWithRelations = Prisma.SaleGetPayload<{ include: typeof saleInclude }>;
 
 export interface CreateSaleResult {
   sale: Sale;
@@ -384,13 +366,9 @@ export class SalesService {
 
   async get(auth: AuthContext, saleId: string): Promise<Sale> {
     return withDbContext(this.prisma.client, auth, async (tx) => {
-      const sale = await tx.sale.findUnique({ where: { id: saleId }, include: saleInclude });
+      const sale = await loadSale(tx, auth.tenantId, saleId);
       if (!sale) throw new NotFoundException('Sale not found');
-      const tenant = await tx.tenant.findUniqueOrThrow({
-        where: { id: auth.tenantId },
-        select: { name: true },
-      });
-      return toSale(sale, tenant.name);
+      return sale;
     });
   }
 
@@ -523,58 +501,4 @@ export class SalesService {
     }
     return this.get(auth, saleId);
   }
-}
-
-function toSale(sale: SaleWithRelations, shopName: string): Sale {
-  return {
-    id: sale.id,
-    invoiceNo: sale.invoiceNo,
-    invoiceNumber: formatInvoiceNumber(sale.invoiceNo),
-    status: sale.status,
-    cashier: sale.cashier,
-    totalPoisha: sale.totalPoisha,
-    itemCount: sale.items.length,
-    createdAt: sale.createdAt.toISOString(),
-    shopName,
-    subtotalPoisha: sale.subtotalPoisha,
-    lineDiscountPoisha: sale.lineDiscountPoisha,
-    saleDiscount: discountFromColumns(sale.saleDiscountType, sale.saleDiscountValue),
-    saleDiscountPoisha: sale.saleDiscountPoisha,
-    discountPoisha: sale.lineDiscountPoisha + sale.saleDiscountPoisha,
-    taxPoisha: sale.taxPoisha,
-    paidPoisha: sale.paidPoisha,
-    duePoisha: sale.duePoisha,
-    lines: sale.items.map((item) => ({
-      lineNo: item.lineNo,
-      productId: item.productId,
-      productName: item.productName,
-      productSku: item.productSku,
-      unit: item.unit,
-      quantity: item.quantity,
-      unitPricePoisha: item.unitPricePoisha,
-      grossPoisha: item.grossPoisha,
-      discount: discountFromColumns(item.discountType, item.discountValue),
-      lineDiscountPoisha: item.lineDiscountPoisha,
-      saleDiscountSharePoisha: item.saleDiscountSharePoisha,
-      totalPoisha: item.totalPoisha,
-      vatRateBp: item.vatRateBp,
-      taxPoisha: item.taxPoisha,
-    })),
-    payments: sale.payments.map((p) => ({
-      method: p.method,
-      amountPoisha: p.amountPoisha,
-      tenderedPoisha: p.tenderedPoisha,
-      changePoisha: p.changePoisha,
-      reference: p.reference,
-    })),
-    customer: sale.customer,
-    creditOverride:
-      sale.creditOverrideBy && sale.creditOverrideReason
-        ? { by: sale.creditOverrideBy, reason: sale.creditOverrideReason }
-        : null,
-    void:
-      sale.status === 'voided' && sale.voidedAt && sale.voidedBy && sale.voidReason
-        ? { at: sale.voidedAt.toISOString(), by: sale.voidedBy, reason: sale.voidReason }
-        : null,
-  };
 }

@@ -17,6 +17,7 @@ Run it locally (below), then open http://localhost:3000 and choose **Try the dem
 - **Inventory**: every change is a stock movement, so stock always reconciles; stock in, adjustments with reasons, low-stock alerts, units locked once stock moves.
 - **Customer dues**: credit limits with a manager override, partial collections, a ledger that drives every balance, printable statements.
 - **Online payments**: payment links through a mock gateway or the SSLCommerz sandbox, confirmed with the provider and recorded exactly once.
+- **Reports and documents**: a daily report per shop, scheduled in its own time zone and emailed to the owner with a low-stock alert; invoice PDFs in A4 and 80 mm, Bangla included; retried, idempotent background jobs.
 - **Multi-shop and roles**: one login for several shops; owners, managers and cashiers with permissions enforced by the API.
 
 ## Screenshots
@@ -37,7 +38,8 @@ All screenshots are in [docs/screenshots](docs/screenshots).
 
 - **Web**: Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, React Hook Form, Zod 4
 - **API**: NestJS 12, Prisma 7, OpenAPI, Argon2, Redis rate limiting
-- **Data**: PostgreSQL 18 with Row Level Security, Redis 8, BullMQ
+- **Jobs**: BullMQ workers with a long-running and a cron mode, PDFKit, SMTP email (Mailpit in development)
+- **Data**: PostgreSQL 18 with Row Level Security, Redis 8
 - **Quality**: Vitest unit and integration tests against real Postgres and Redis, ESLint, Prettier, GitHub Actions
 
 ## Run it locally
@@ -45,7 +47,7 @@ All screenshots are in [docs/screenshots](docs/screenshots).
 ```bash
 cp .env.example .env
 pnpm install
-pnpm infra:up          # Postgres and Redis in Docker
+pnpm infra:up          # Postgres, Redis and Mailpit in Docker
 pnpm db:deploy         # migrations
 pnpm demo:seed         # the demo shop
 pnpm dev               # web on :3000, API on :4000 (Swagger at /api/docs)

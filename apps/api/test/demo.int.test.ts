@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { createPrismaClient, withDbContext } from '@dokanflow/db';
 import { resolveIntegrationTestTargets } from '@dokanflow/db/testing';
+import { restoreDemoShop } from '@dokanflow/server';
 import { apiErrorSchema, DEMO_ACCOUNT, sessionSchema } from '@dokanflow/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -179,14 +180,36 @@ describe('demo account (integration)', () => {
           owner,
         );
         // The test database is kept between runs, so the account may already exist.
-        expect(['created', 'exists']).toContain(await seeder.run());
+        expect(['created', 'refreshed', 'exists']).toContain(await seeder.run());
         expect(await seeder.run()).toBe('exists');
+
+        // A refresh rebuilds the data in place and keeps people signed in.
+        const before = await login(server, DEMO_ACCOUNT.email, DEMO_ACCOUNT.password);
+        expect(await seeder.run({ refresh: true })).toBe('refreshed');
+        await request(server)
+          .get('/api/products')
+          .set(...bearer(before.accessToken))
+          .expect(200);
 
         const session = await login(server, DEMO_ACCOUNT.email, DEMO_ACCOUNT.password);
         expect(session.body.session.user.isDemo).toBe(true);
         expect(session.body.session.memberships).toHaveLength(2);
         const tenantId = session.body.session.tenant.id;
         const userId = session.body.session.user.id;
+
+        // The worker's reset, with its privileges (app_user), on the full seeded data.
+        const salesBefore = await withDbContext(owner, { tenantId, userId }, (tx) =>
+          tx.sale.count(),
+        );
+        await withDbContext(
+          prisma.client,
+          { tenantId, userId },
+          (tx) => restoreDemoShop(tx, tenantId, new Date()),
+          { timeout: 60_000 },
+        );
+        expect(await withDbContext(owner, { tenantId, userId }, (tx) => tx.sale.count())).toBe(
+          salesBefore,
+        );
 
         const checks = await withDbContext(owner, { tenantId, userId }, async (tx) => {
           const stock = await tx.$queryRaw<{ n: bigint }[]>`
@@ -200,12 +223,16 @@ describe('demo account (integration)', () => {
           const days = await tx.$queryRaw<{ n: bigint }[]>`
             SELECT count(DISTINCT (created_at AT TIME ZONE 'Asia/Dhaka')::date) AS n FROM sales`;
           const owing = await tx.customerBalance.count({ where: { balancePoisha: { gt: 0 } } });
+          const reports = await tx.dailyReport.count({ where: { status: 'ready' } });
+          const snapshots = await tx.demoSnapshot.count();
           const future = await tx.sale.count({ where: { createdAt: { gt: new Date() } } });
           return {
             stockMismatches: Number(stock[0]?.n),
             balanceMismatches: Number(balances[0]?.n),
             saleDays: Number(days[0]?.n),
             owing,
+            reports,
+            snapshots,
             future,
           };
         });
@@ -214,6 +241,8 @@ describe('demo account (integration)', () => {
           balanceMismatches: 0,
           saleDays: 30,
           owing: expect.any(Number) as number,
+          reports: 7,
+          snapshots: 1,
           future: 0,
         });
         expect(checks.owing).toBeGreaterThanOrEqual(3);

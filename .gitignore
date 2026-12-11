@@ -17,3 +17,6 @@ packages/db/src/generated/
 
 *.log
 .DS_Store
+
+# Generated files (STORAGE_DIR)
+var/

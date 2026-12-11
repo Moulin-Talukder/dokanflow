@@ -51,6 +51,8 @@ Each phase is done when lint, type-check and tests pass, and the phase can be de
 - Tenant-aware job context (RLS set per job); retries, backoff and idempotent handlers
 - Scheduled (repeatable) jobs; basic job monitoring
 - Tests: job handlers and their idempotency
+- Added in this phase: daily reports page and settings, demo shop reset, one-shot mode for cron
+- Deferred: reminders to customers about their dues (needs a channel customers use, such as SMS)
 
 ## Phase 7: Dashboard, cache, rate limiting and audit logs
 

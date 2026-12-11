@@ -18,6 +18,7 @@ import { useT } from '@/i18n/i18n';
 import { translateMessage } from '@/i18n/translate';
 import { useAuth } from '@/lib/auth/auth-provider';
 import { errorMessage } from '@/lib/error-message';
+import { DownloadPdfButton } from './download-pdf-button';
 import { SaleLines } from './sale-lines';
 import { isNotFound, useSale } from './use-sale';
 
@@ -66,12 +67,16 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
           </>
         }
         actions={
-          <Button asChild>
-            <Link href={`/app/sales/${s.id}/invoice`}>
-              <PrinterIcon aria-hidden />
-              {t('pos.printInvoice')}
-            </Link>
-          </Button>
+          <>
+            <DownloadPdfButton saleId={s.id} format="a4" />
+            <DownloadPdfButton saleId={s.id} format="receipt" />
+            <Button asChild>
+              <Link href={`/app/sales/${s.id}/invoice`}>
+                <PrinterIcon aria-hidden />
+                {t('pos.printInvoice')}
+              </Link>
+            </Button>
+          </>
         }
       />
       {voidMessage ? <FormMessage kind={voidMessage.kind}>{voidMessage.text}</FormMessage> : null}

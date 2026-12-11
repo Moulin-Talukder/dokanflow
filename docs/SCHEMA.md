@@ -215,7 +215,24 @@ Providers implement `PaymentProvider` (`createSession`, `validate`):
 
 ### Phase 6: background jobs
 
-No tables are required. Jobs live in Redis (BullMQ). Generated invoice PDFs may later add `documents` (`type`, `reference_id`, `storage_key`).
+Jobs live in Redis (BullMQ) and carry only ids. What they produce, and whether it was done, lives in Postgres:
+
+| Table              | Key columns                                                                                                                                                                                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `documents`        | a generated file: `sale_id`, `format` enum(`a4`,`receipt`), `variant` (the sale status it shows), `status` enum(`pending`,`ready`,`failed`), `generation`, `storage_key`, `size_bytes`. Unique `(tenant_id, sale_id, format, variant)`                                                       |
+| `daily_reports`    | `report_date` (a calendar day in the shop's time zone), `status`, `summary jsonb` (`dailyReportSummarySchema`, integer poisha), `request_no`, `scheduled_at` (the schedule has produced it), `generated_at`. Unique `(tenant_id, report_date)`                                               |
+| `report_settings`  | PK `tenant_id`; `report_time_minutes` (after midnight in the shop's time zone, default 480 = 08:00), `daily_report_email`, `low_stock_email`. No row means the defaults                                                                                                                      |
+| `email_deliveries` | the email outbox: `user_id`, `kind`, `dedupe_key` unique per tenant, `payload jsonb`, `status` enum(`pending`,`sending`,`sent`,`failed`,`uncertain`,`skipped`), `attempts`, `error`, `sent_at`                                                                                               |
+| `failed_jobs`      | one row per job that failed, updated on each failed attempt: `queue`, `job_id` (unique together), `name`, `data` (ids only), `error`, `attempts`, `exhausted`, `resolved_at`. `tenant_id` is null for jobs that belong to no shop; the policy shows those only when no tenant context is set |
+| `demo_snapshots`   | PK `tenant_id`; `taken_at`, `data jsonb` (the demo shop's seeded rows), `last_reset_at`. Written only by the demo seed as the schema owner; `app_user` may read it and update `last_reset_at`                                                                                                |
+
+How the rules are enforced (implemented in Phase 6):
+
+- **Tenant context in jobs.** The worker connects as `app_user` and refuses a role that can bypass RLS. Its database client is private to `WorkerDb`; handlers can only query through `forShop(tenantId, ...)`, so a job that names another shop's row finds nothing.
+- **Report days.** A report covers one calendar day, `[midnight, next midnight)` in `tenants.timezone`. A day's report is due at the shop's report time on the next day, so it is always complete. It counts sales made that day that are not voided when it is calculated; running it again after a void updates it.
+- **Running twice is safe.** Job ids are fixed by what the job does. Beyond that, `scheduled_at`, the unique dedupe key and the fixed storage key mean a repeated job does not report, email or store anything a second time.
+- **At most one email.** A delivery is claimed (`sending`, committed) before the mail server is contacted. If the outcome is lost, it becomes `uncertain` and is never sent again.
+- **Demo reset.** `app_clear_demo_shop()` (`SECURITY DEFINER`) is the only way for `app_user` to delete business rows. The shop comes from the RLS context, its owner must have `users.is_demo`, and forced RLS still applies inside the function. The worker then inserts the snapshot again in the same transaction, so the stock, ledger and sale triggers re-check all of it. Users, memberships and sessions are not touched.
 
 ### Phase 7: dashboard, cache, rate limiting and audit logs
 

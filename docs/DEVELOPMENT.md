@@ -11,7 +11,7 @@
 ```bash
 cp .env.example .env        # local-only placeholder values
 pnpm install
-pnpm infra:up               # Postgres 18 + Redis 8, waits until healthy
+pnpm infra:up               # Postgres 18, Redis 8 and Mailpit, waits until healthy
 pnpm db:deploy              # apply migrations as the schema owner
 pnpm db:test:deploy         # migrate the separate integration-test database
 pnpm dev                    # web :3000, api :4000, worker
@@ -22,6 +22,7 @@ Then open:
 - http://localhost:3000: the web app, showing live API, Postgres and Redis status
 - http://localhost:4000/api/health: readiness (returns 503 if a dependency is down)
 - http://localhost:4000/api/health/live: liveness
+- http://localhost:8025: Mailpit, the inbox for every email sent in development
 - http://localhost:4000/api/docs: Swagger UI (`/api/docs-json` for the raw OpenAPI document)
 
 The Postgres container runs `infra/postgres/bootstrap.sql` on its **first** start. That script creates the `dokanflow` (owner) and `app_user` (runtime) roles, the `dokanflow` development database and the `dokanflow_test` integration-test database. If you change the passwords in `.env` later, recreate the volume with `docker compose down -v`.
@@ -36,7 +37,42 @@ pnpm demo:seed              # after pnpm db:deploy; safe to re-run (stops if it 
 
 This creates **Rahman General Store** (and a small second shop) for `demo@example.com` / `dokanflow-demo`: 20 products with stock, 8 customers with credit limits, about 400 sales over the last 30 days (cash, card, bKash and dues), due collections, a restock and one voided sale. The seed runs the API's own services, so every rule and database trigger applies, then moves the timestamps back with the schema-owner connection (`MIGRATION_DATABASE_URL`). Set `NEXT_PUBLIC_DEMO_ENABLED=true` to show the demo login on `/login` and "Try the demo" on the landing page.
 
-The demo account cannot change its password, manage staff or create shops (see docs/SCHEMA.md). To start it over, reset the database: financial rows are never deleted.
+The demo account cannot change its password, manage staff or create shops (see docs/SCHEMA.md).
+
+The seed also saves a **snapshot** of both shops. With `DEMO_ENABLED=true`, the worker puts them back to it every `DEMO_RESET_HOURS` hours (default 6, on a fixed grid from midnight UTC). The reset is one transaction, keeps every id, user and login session, and moves the dates so the last day is today again. `pnpm demo:seed --refresh` rebuilds the data and the snapshot in place: run it after changing the seed, or when a migration adds a required column to a table in the snapshot.
+
+## Background jobs
+
+`apps/worker` makes invoice PDFs, calculates daily reports, sends emails and resets the demo shop. `pnpm dev` starts it with everything else.
+
+**What is due is decided from Postgres, not Redis.** A scheduler step compares what should exist by now (yesterday's report once the shop's report time has passed, a demo reset for the current slot) with what does, and adds jobs for the difference. Missed runs catch up, and running it twice changes nothing. It also re-adds jobs for anything that has been `pending` for over a minute, for example because Redis was down when it was requested.
+
+There are two ways to run it. They use the same queues and can even overlap.
+
+| Mode         | Command                                                          | Use it when                                                    |
+| ------------ | ---------------------------------------------------------------- | -------------------------------------------------------------- |
+| Long-running | `pnpm --filter @dokanflow/worker start` (after `pnpm build`)     | the host can keep a process running. PDFs take a second or two |
+| One-shot     | `pnpm jobs:run-once`, or `node apps/worker/dist/once.js` in cron | the host only offers cron (typical shared hosting)             |
+
+The long-running worker runs the scheduler step every `SCHEDULER_INTERVAL_SECONDS` (default 60). On SIGTERM or Ctrl+C it stops taking jobs, waits up to 30 seconds for running ones, and exits.
+
+The one-shot command runs the scheduler step once, works through every job that can run now (including jobs those jobs add), and exits. It stops taking jobs after `RUN_ONCE_MAX_SECONDS` (default 240). A failed job's retry waits for a later run. It exits with 1 only if it could not run at all. A crontab line for every 5 minutes:
+
+```cron
+*/5 * * * * cd /path/to/dokanflow && node apps/worker/dist/once.js >> /path/to/worker.log 2>&1
+```
+
+In this mode a requested PDF or report waits for the next run. The web app waits up to 45 seconds and then asks the user to try again in a minute.
+
+**Retries and failures.** A job is tried `JOB_ATTEMPTS` times (default 5) with a delay that doubles from `JOB_BACKOFF_MS` (default 5 s). Every failed attempt is recorded in `failed_jobs` with its error; `exhausted` means no retry is left and `resolved_at` that a later attempt worked. The table has Row Level Security, so read it as a superuser:
+
+```bash
+docker compose exec postgres psql -U postgres -d dokanflow -c "SELECT last_failed_at, queue, name, attempts, exhausted, error FROM failed_jobs WHERE resolved_at IS NULL ORDER BY last_failed_at DESC LIMIT 20"
+```
+
+**Email** goes through SMTP (`SMTP_*`, `EMAIL_FROM`). The defaults reach Mailpit. An email is sent at most once: if the connection breaks after the message was handed over, it is marked `uncertain` in `email_deliveries` and not sent again.
+
+**Files** are stored under `STORAGE_DIR` (default `var/storage`), which the API and the worker must both reach. To keep them elsewhere, implement `FileStorage` (`packages/server/src/storage.ts`) and provide it in `apps/api/src/jobs/jobs.module.ts` and `apps/worker/src/worker.ts`.
 
 ## Screenshots
 
@@ -72,6 +108,7 @@ Tests create their own uniquely named data and do not clean it up, so the test d
 | `pnpm db:test:create`   | creates `dokanflow_test` in an existing local Postgres volume (idempotent)                        |
 | `pnpm db:test:deploy`   | applies migrations to the test database (refuses names without `_test`)                           |
 | `pnpm db:generate`      | regenerates the Prisma client (build, typecheck and test do this automatically)                   |
+| `pnpm jobs:run-once`    | processes everything that is due, then exits (for cron; see Background jobs)                      |
 | `pnpm demo:seed`        | creates the public demo shop (idempotent; see below)                                              |
 | `pnpm infra:down`       | stops containers (data volumes are kept)                                                          |
 
@@ -91,6 +128,13 @@ Tests create their own uniquely named data and do not clean it up, so the test d
 5. On the home page, create a second business, then switch between shops with the menu in the header.
 
 Swagger (http://localhost:4000/api/docs) documents every endpoint. Endpoints that use the refresh cookie (`/auth/refresh`, `/auth/logout`, `/auth/switch-tenant`) also require the header `x-dokanflow-csrf: 1`.
+
+## Trying the background jobs (Phase 6)
+
+1. Open a sale and choose **Download PDF** or **Download 80 mm PDF**.
+2. Go to **Reports**, choose a day and run the report. The email appears at http://localhost:8025.
+3. Change the report time or turn an email off under **Schedule and emails**.
+4. For a demo reset, set `DEMO_ENABLED=true` and `DEMO_RESET_HOURS=1`, change something in the demo shop, and wait for the next full hour.
 
 ## Troubleshooting
 

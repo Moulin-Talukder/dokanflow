@@ -9,7 +9,12 @@ export type {
   Customer,
   CustomerBalance,
   CustomerLedgerEntry,
+  DailyReport,
+  DemoSnapshot,
+  Document,
   DuePayment,
+  EmailDelivery,
+  FailedJob,
   PaymentCallback,
   PaymentIntent,
   Membership,
@@ -17,6 +22,7 @@ export type {
   IdempotencyKey,
   InvoiceCounter,
   RefreshToken,
+  ReportSettings,
   Sale,
   SaleItem,
   SalePayment,
@@ -27,7 +33,10 @@ export type {
 } from './generated/prisma/client.js';
 export {
   DiscountType,
+  DocumentFormat,
   DuePaymentMethod,
+  EmailDeliveryStatus,
+  JobResultStatus,
   LedgerEntryType,
   MembershipRole,
   PaymentIntentStatus,
@@ -69,4 +78,34 @@ export function createPrismaClient(options: CreatePrismaClientOptions): PrismaCl
     application_name: options.applicationName ?? 'dokanflow',
   });
   return new PrismaClient({ adapter });
+}
+
+/**
+ * Refuses a runtime role that could bypass Row Level Security. Connecting as a
+ * superuser or with BYPASSRLS would silently disable tenant isolation, so the API and
+ * the worker both call this before doing anything else. Returns the role name.
+ */
+export async function assertRlsEnforced(client: PrismaClient): Promise<string> {
+  let row: { role: string; rolsuper: boolean; rolbypassrls: boolean } | undefined;
+  try {
+    [row] = await client.$queryRaw<{ role: string; rolsuper: boolean; rolbypassrls: boolean }[]>`
+      SELECT current_user AS role, rolsuper, rolbypassrls
+      FROM pg_roles WHERE rolname = current_user`;
+  } catch (error) {
+    throw new Error(
+      'Could not connect to Postgres using DATABASE_URL. Is it running and migrated? ' +
+        '(Locally: pnpm infra:up && pnpm db:deploy)',
+      { cause: error },
+    );
+  }
+  if (!row) {
+    throw new Error('Could not read the database role of the runtime connection');
+  }
+  if (row.rolsuper || row.rolbypassrls) {
+    throw new Error(
+      `DATABASE_URL connects as "${row.role}", which bypasses Row Level Security. ` +
+        'Use the app_user role (see infra/postgres/bootstrap.sql).',
+    );
+  }
+  return row.role;
 }

@@ -82,6 +82,9 @@ model User {
   ledgerEntries   CustomerLedgerEntry[]
   duePayments     DuePayment[]
   paymentIntents  PaymentIntent[]
+  documents       Document[]
+  reportRequests  DailyReport[]
+  emailDeliveries EmailDelivery[]
 
   @@map("users")
 }
@@ -105,6 +108,11 @@ model Tenant {
   invoiceCounter  InvoiceCounter?
   idempotencyKeys IdempotencyKey[]
   customers       Customer[]
+  dailyReports    DailyReport[]
+  reportSettings  ReportSettings?
+  emailDeliveries EmailDelivery[]
+  failedJobs      FailedJob[]
+  demoSnapshot    DemoSnapshot?
 
   @@map("tenants")
 }
@@ -384,6 +392,7 @@ model Sale {
   items            SaleItem[]
   payments         SalePayment[]
   ledgerEntries    CustomerLedgerEntry[]
+  documents        Document[]
 
   @@unique([tenantId, invoiceNo])
   /// Target for composite (tenant_id, sale_id) foreign keys.
@@ -651,4 +660,169 @@ model PaymentCallback {
 
   @@index([tenantId, paymentIntentId])
   @@map("payment_callbacks")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6: background jobs
+// CHECK constraints, RLS policies, privileges and the demo reset function live in
+// the migration SQL; see docs/SCHEMA.md.
+// ---------------------------------------------------------------------------
+
+/// pending: a job will produce it. ready: done. failed: every attempt failed.
+enum JobResultStatus {
+  pending
+  ready
+  failed
+
+  @@map("job_result_status")
+}
+
+enum DocumentFormat {
+  a4
+  receipt
+
+  @@map("document_format")
+}
+
+/// sending: claimed by a job. uncertain: it may have been sent, so it is never re-sent.
+enum EmailDeliveryStatus {
+  pending
+  sending
+  sent
+  failed
+  uncertain
+  skipped
+
+  @@map("email_delivery_status")
+}
+
+/// Tenant-scoped (RLS). A generated file (invoice PDF). One row per sale, format and
+/// variant; a voided sale gets its own variant because the invoice looks different.
+model Document {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  saleId          String          @map("sale_id") @db.Uuid
+  format          DocumentFormat
+  /// The sale status the file shows.
+  variant         SaleStatus
+  status          JobResultStatus @default(pending)
+  /// Bumped when the file must be produced again; part of the job id.
+  generation      Int             @default(1)
+  storageKey      String?         @map("storage_key")
+  sizeBytes       Int?            @map("size_bytes")
+  error           String?
+  createdByUserId String          @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  requestedAt     DateTime        @default(now()) @map("requested_at") @db.Timestamptz(3)
+  readyAt         DateTime?       @map("ready_at") @db.Timestamptz(3)
+
+  sale      Sale @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+  createdBy User @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, saleId, format, variant])
+  @@map("documents")
+}
+
+/// Tenant-scoped (RLS). One row per shop and calendar day (in the shop's time zone).
+model DailyReport {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  reportDate        DateTime        @map("report_date") @db.Date
+  status            JobResultStatus @default(pending)
+  /// dailyReportSummarySchema (packages/shared); money in integer poisha.
+  summary           Json?
+  error             String?
+  /// Counts on-demand requests; part of the job id, so each request runs once.
+  requestNo         Int             @default(0) @map("request_no")
+  requestedAt       DateTime?       @map("requested_at") @db.Timestamptz(3)
+  requestedByUserId String?         @map("requested_by_user_id") @db.Uuid
+  /// Set once the schedule has produced this day's report.
+  scheduledAt       DateTime?       @map("scheduled_at") @db.Timestamptz(3)
+  generatedAt       DateTime?       @map("generated_at") @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  requestedBy User?  @relation(fields: [requestedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, reportDate])
+  @@map("daily_reports")
+}
+
+/// Tenant-scoped (RLS). No row means the defaults.
+model ReportSettings {
+  tenantId          String   @id @map("tenant_id") @db.Uuid
+  /// Minutes after midnight in the shop's time zone.
+  reportTimeMinutes Int      @default(480) @map("report_time_minutes")
+  dailyReportEmail  Boolean  @default(true) @map("daily_report_email")
+  lowStockEmail     Boolean  @default(true) @map("low_stock_email")
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@map("report_settings")
+}
+
+/// Tenant-scoped (RLS). One row per email and recipient; the unique dedupe key means
+/// a job that runs twice cannot send twice.
+model EmailDelivery {
+  id        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String              @map("tenant_id") @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  /// daily-report or low-stock.
+  kind      String
+  dedupeKey String              @map("dedupe_key")
+  /// What the email shows, fixed when it was queued.
+  payload   Json
+  status    EmailDeliveryStatus @default(pending)
+  attempts  Int                 @default(0)
+  error     String?
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  claimedAt DateTime?           @map("claimed_at") @db.Timestamptz(3)
+  sentAt    DateTime?           @map("sent_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, status])
+  @@map("email_deliveries")
+}
+
+/// Tenant-scoped (RLS); rows without a tenant (scheduler, demo reset) are visible only
+/// without a tenant context. One row per failing job, updated on every failed attempt.
+model FailedJob {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String?   @map("tenant_id") @db.Uuid
+  queue         String
+  jobId         String    @map("job_id")
+  name          String
+  data          Json
+  error         String
+  attempts      Int
+  maxAttempts   Int       @map("max_attempts")
+  /// True once no retry is left.
+  exhausted     Boolean   @default(false)
+  firstFailedAt DateTime  @default(now()) @map("first_failed_at") @db.Timestamptz(3)
+  lastFailedAt  DateTime  @default(now()) @map("last_failed_at") @db.Timestamptz(3)
+  /// Set when a later attempt succeeded.
+  resolvedAt    DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([queue, jobId])
+  @@index([tenantId, lastFailedAt(sort: Desc)])
+  @@map("failed_jobs")
+}
+
+/// Tenant-scoped (RLS). The demo shop's seeded rows, written by `pnpm demo:seed` as the
+/// schema owner. app_user may read it and record resets, never change the data.
+model DemoSnapshot {
+  tenantId    String    @id @map("tenant_id") @db.Uuid
+  takenAt     DateTime  @map("taken_at") @db.Timestamptz(3)
+  data        Json
+  lastResetAt DateTime? @map("last_reset_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@map("demo_snapshots")
 }

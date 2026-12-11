@@ -2,6 +2,7 @@
 
 import type { Permission } from '@dokanflow/shared';
 import {
+  ChartColumnIcon,
   HandCoinsIcon,
   LayoutDashboardIcon,
   Loader2Icon,
@@ -82,6 +83,12 @@ const NAV_GROUPS: readonly { label: MessageKey | null; items: readonly NavItem[]
   {
     label: 'shell.group.shop',
     items: [
+      {
+        href: '/app/reports',
+        label: 'nav.reports',
+        icon: ChartColumnIcon,
+        permission: 'report:read',
+      },
       { href: '/app/staff', label: 'nav.staff', icon: UserCogIcon, permission: 'staff:read' },
     ],
   },

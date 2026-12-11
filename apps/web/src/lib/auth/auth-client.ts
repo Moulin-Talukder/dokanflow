@@ -118,6 +118,26 @@ export class AuthClient {
    * expired access token is invisible to callers.
    */
   async request<T>(method: string, path: string, options: RequestOptions<T> = {}): Promise<T> {
+    const response = await this.authorized(method, path, options);
+    if (response.status === 204 || !options.schema) {
+      return undefined as T;
+    }
+    return options.schema.parse(await response.json());
+  }
+
+  /**
+   * Fetches a file. A plain link cannot do this: the access token lives only in memory
+   * and has to be sent as a header.
+   */
+  async download(path: string): Promise<Blob> {
+    return (await this.authorized('GET', path, {})).blob();
+  }
+
+  private async authorized(
+    method: string,
+    path: string,
+    options: RequestOptions<unknown>,
+  ): Promise<Response> {
     let response = await this.send(method, path, options);
     if (response.status === 401 && (await this.refresh())) {
       response = await this.send(method, path, options);
@@ -128,10 +148,7 @@ export class AuthClient {
     if (!response.ok) {
       throw await ApiRequestError.fromResponse(response);
     }
-    if (response.status === 204 || !options.schema) {
-      return undefined as T;
-    }
-    return options.schema.parse(await response.json());
+    return response;
   }
 
   private send(method: string, path: string, options: RequestOptions<unknown>): Promise<Response> {

@@ -10,19 +10,30 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "once": "node dist/once.js"
   },
   "dependencies": {
+    "@dokanflow/db": "workspace:*",
+    "@dokanflow/server": "workspace:*",
     "@dokanflow/shared": "workspace:*",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/noto-sans-bengali": "^5.3.1",
     "bullmq": "~6.5.4",
     "ioredis": "^6.0.0",
+    "nodemailer": "^10.6.6",
+    "pdfkit": "^0.21.0",
     "pino": "^10.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@dokanflow/db": "workspace:*",
     "@types/node": "catalog:",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.17.7",
+    "@types/smtp-server": "^3.5.13",
+    "pdfjs-dist": "^6.5.438",
     "pino-pretty": "^13.2.0",
+    "smtp-server": "^3.21.11",
     "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vitest": "catalog:"

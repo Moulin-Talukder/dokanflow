@@ -88,6 +88,16 @@ describe('AuthClient', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('downloads a file with the access token', async () => {
+    const { client, fetchImpl } = setup((url) =>
+      url.endsWith('/auth/login') ? Response.json(auth('t1')) : new Response('%PDF-1.7'),
+    );
+    await client.login({ identifier: 'rahim@example.com', password: 'x' });
+    const file = await client.download('/documents/1/file');
+    expect(await file.text()).toBe('%PDF-1.7');
+    expect(headersOf(fetchImpl.mock.lastCall?.[1]).authorization).toBe('Bearer t1');
+  });
+
   it('reports no session (and clears it) when the refresh is rejected', async () => {
     const { client, sessions } = setup(() => Response.json({}, { status: 401 }));
     expect(await client.refresh()).toBe(false);

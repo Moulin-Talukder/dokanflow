@@ -1,0 +1,35 @@
+{
+  "name": "@dokanflow/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-side code shared by the API and the worker: job queues, file storage, sale and report reads, demo snapshots.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dokanflow/db": "workspace:*",
+    "@dokanflow/shared": "workspace:*",
+    "bullmq": "~6.5.4",
+    "ioredis": "^6.0.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

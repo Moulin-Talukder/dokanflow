@@ -1,6 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import type { Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -55,6 +57,8 @@ export async function createTestApp(overrides: TestAppOverrides = {}): Promise<T
     API_CORS_ORIGINS: 'http://localhost:3000',
     RATE_LIMIT_SCALE: '1000',
     RATE_LIMIT_KEY_PREFIX: `rl-test-${randomUUID().slice(0, 8)}`,
+    QUEUE_PREFIX: `test-api-${randomUUID().slice(0, 8)}`,
+    STORAGE_DIR: join(tmpdir(), `dokanflow-api-${randomUUID().slice(0, 8)}`),
     ...overrides,
     DATABASE_URL: targets.databaseUrl,
     REDIS_URL: targets.redisUrl,

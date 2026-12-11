@@ -37,12 +37,18 @@ export type RateLimitPolicyName =
   | 'changePassword'
   | 'staffResetPassword'
   | 'paymentCallback'
-  | 'paymentPublic';
+  | 'paymentPublic'
+  | 'documentRequest'
+  | 'reportRun';
 
 function routeParam(req: Request, name: string): string | null {
   const value = req.params[name];
   return typeof value === 'string' ? value : null;
 }
+
+/** Per user, except the demo account: its visitors share one user, so they count per IP. */
+const signedInUser = (req: Request): string | null =>
+  req.auth && !req.auth.isDemo ? req.auth.userId : null;
 
 export const RATE_LIMIT_POLICIES: Readonly<Record<RateLimitPolicyName, RateLimitPolicy>> = {
   login: {
@@ -97,5 +103,19 @@ export const RATE_LIMIT_POLICIES: Readonly<Record<RateLimitPolicyName, RateLimit
     perIp: 60,
     perIdentifier: 30,
     identifier: (req) => routeParam(req, 'tranId'),
+  },
+  /** Each may start a background job. */
+  documentRequest: {
+    windowSeconds: 5 * 60,
+    perIp: 120,
+    perIdentifier: 60,
+    identifier: signedInUser,
+  },
+  /** Each may email the owner. */
+  reportRun: {
+    windowSeconds: 60 * 60,
+    perIp: 60,
+    perIdentifier: 30,
+    identifier: signedInUser,
   },
 };

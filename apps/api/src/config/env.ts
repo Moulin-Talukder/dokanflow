@@ -66,6 +66,15 @@ const apiEnvObjectSchema = z.object({
    * The IPN only works if the provider can reach this address.
    */
   API_PUBLIC_URL: originSchema.default('http://localhost:4000'),
+  /** Background jobs: the worker must use the same prefix and retry settings. */
+  QUEUE_PREFIX: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,40}$/)
+    .default('dokanflow'),
+  JOB_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  JOB_BACKOFF_MS: z.coerce.number().int().min(10).max(3_600_000).default(5_000),
+  /** Files the worker makes. A relative path starts at the repo root. */
+  STORAGE_DIR: z.string().trim().min(1).default('var/storage'),
   /** Public origin of the web app, where payers land after paying. */
   WEB_PUBLIC_URL: originSchema.default('http://localhost:3000'),
 });

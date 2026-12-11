@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n/i18n';
 import { errorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
+import { DownloadPdfButton } from './download-pdf-button';
 import { SaleLines } from './sale-lines';
 import { isNotFound, useSale } from './use-sale';
 
@@ -52,6 +53,7 @@ export function InvoiceView({ saleId }: { saleId: string }) {
               : `/app/sales/${s.id}/invoice`,
           );
         }}
+        download={<DownloadPdfButton saleId={s.id} format={receipt ? 'receipt' : 'a4'} />}
       />
 
       <article
@@ -134,11 +136,13 @@ export function PrintToolbar({
   back,
   receipt,
   onFormat,
+  download,
   children,
 }: {
   back: { href: string; label: string };
   receipt?: boolean;
   onFormat?: (format: 'a4' | 'receipt') => void;
+  download?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -181,6 +185,7 @@ export function PrintToolbar({
             })}
           </div>
         ) : null}
+        {download}
         <Button
           type="button"
           onClick={() => {

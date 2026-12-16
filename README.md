@@ -2,6 +2,8 @@
 
 Point of sale, inventory and customer dues (_baki_) for small retail shops in Bangladesh. A multi-tenant SaaS built to production standards: PostgreSQL Row Level Security per shop, row-locked sales that cannot oversell, idempotent payments, and money stored as integer poisha.
 
+**Live demo: [dokanflow.web-moulin.com](https://dokanflow.web-moulin.com)**. Choose **Try the demo**, or log in with `demo@example.com` / `dokanflow-demo`. The demo shop goes back to its first state every 6 hours, and online payments and email are off.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pos-dark.png">
   <img src="docs/screenshots/pos-light.png" alt="The DokanFlow point of sale with a cart, cash payment and change due">
@@ -9,7 +11,7 @@ Point of sale, inventory and customer dues (_baki_) for small retail shops in Ba
 
 ## Try it
 
-Run it locally (below), then open http://localhost:3000 and choose **Try the demo**, or log in with `demo@example.com` / `dokanflow-demo`. The demo shop is a Mirpur grocery with a month of sales, stock and customer dues. The demo account can do everything an owner can except change its password, manage staff or create shops.
+Use the [live demo](https://dokanflow.web-moulin.com), or run it locally (below), open http://localhost:3000 and choose **Try the demo**, or log in with `demo@example.com` / `dokanflow-demo`. The demo shop is a Mirpur grocery with a month of sales, stock and customer dues. The demo account can do everything an owner can except change its password, manage staff or create shops.
 
 ## Features
 

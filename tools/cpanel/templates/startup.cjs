@@ -4,7 +4,6 @@
 const { chmodSync, existsSync, mkdirSync, statSync } = require('node:fs');
 const { homedir } = require('node:os');
 const { join } = require('node:path');
-const v8 = require('node:v8');
 
 /** Private files: settings, generated PDFs and the job log. Outside every web folder. */
 const DATA_DIR = join(homedir(), 'dokanflow-data');
@@ -14,7 +13,27 @@ function fail(message) {
   process.exit(1);
 }
 
-function prepare(name, { needsSettings, heapMb }) {
+const FLAG = /^--max[-_]old[-_]space[-_]size(?:=(\d+))?$/;
+
+/**
+ * The --max-old-space-size Node was started with, in MB, or null. Node reads NODE_OPTIONS
+ * first and the command line after it, and the last value wins. V8's heap_size_limit
+ * cannot tell: it adds the young generation, whose size depends on the server's memory.
+ */
+function oldSpaceLimitMb(execArgv, nodeOptions) {
+  const args = [...(nodeOptions || '').split(/\s+/).filter(Boolean), ...execArgv];
+  let limit = null;
+  args.forEach((arg, i) => {
+    const match = FLAG.exec(arg);
+    if (!match) return;
+    const value = Number(match[1] ?? args[i + 1]);
+    if (Number.isInteger(value) && value > 0) limit = value;
+  });
+  return limit;
+}
+
+/** `hint` says where this program's limit is set: cPanel for the apps, the cron command for jobs. */
+function prepare(name, { needsSettings, hint }) {
   // New files (PDFs, logs) are readable only by this account.
   process.umask(0o077);
   // Libraries' notes to developers only fill the log here.
@@ -39,15 +58,14 @@ function prepare(name, { needsSettings, heapMb }) {
   }
 
   // The limit can only be given when Node starts, so all that is left here is to check.
-  const limit = Math.round(v8.getHeapStatistics().heap_size_limit / 1024 / 1024);
-  const limited = limit <= heapMb * 1.5;
-  if (!limited) {
-    console.warn(
-      `DokanFlow ${name}: no memory limit (Node may use ${limit} MB). ` +
-        `Set NODE_OPTIONS to --max-old-space-size=${heapMb} for this app in cPanel.`,
-    );
-  }
+  const limit = oldSpaceLimitMb(process.execArgv, process.env.NODE_OPTIONS);
+  if (limit === null) console.warn(`DokanFlow ${name}: no memory limit was given. ${hint}`);
   return { limit };
 }
 
-module.exports = { DATA_DIR, fail, prepare };
+/** For the start line in the log. */
+function describeLimit(limit) {
+  return limit === null ? 'no memory limit' : `memory limit ${limit} MB`;
+}
+
+module.exports = { DATA_DIR, describeLimit, fail, oldSpaceLimitMb, prepare };

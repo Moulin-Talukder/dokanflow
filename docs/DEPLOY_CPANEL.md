@@ -320,14 +320,14 @@ tail -50 ~/logs/dokanflow-web.log     # the web app
 tail -50 ~/dokanflow-data/jobs.log    # the cron jobs
 ```
 
-| In the log                                  | Meaning                                                         |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| `DokanFlow API started … heap limit 304 MB` | a normal start (256 MB plus Node's own reserve)                 |
-| `Invalid environment configuration`         | the next lines name the wrong setting in `server.env`           |
-| `"event":"login_failed"`                    | someone typed a wrong password. Many from one `ip` is an attack |
-| `"event":"rate_limited"`                    | the limits stopped someone                                      |
-| `"event":"refresh_token_reused"`            | an old login was used again; that login was ended for safety    |
-| `regular run, exit code 0`                  | the cron job ran well                                           |
+| In the log                                    | Meaning                                                         |
+| --------------------------------------------- | --------------------------------------------------------------- |
+| `DokanFlow API started … memory limit 256 MB` | a normal start                                                  |
+| `Invalid environment configuration`           | the next lines name the wrong setting in `server.env`           |
+| `"event":"login_failed"`                      | someone typed a wrong password. Many from one `ip` is an attack |
+| `"event":"rate_limited"`                      | the limits stopped someone                                      |
+| `"event":"refresh_token_reused"`              | an old login was used again; that login was ended for safety    |
+| `regular run, exit code 0`                    | the cron job ran well                                           |
 
 ### Update the site
 
@@ -383,13 +383,13 @@ Your account has 1 GB for everything, including other websites in it. DokanFlow 
 | API                   | 170 to 270 MB | 256 MB        |
 | Cron job, for seconds | 200 MB        | 192 MB        |
 
-The limit covers only part of what Node uses, so the real number can be a little higher. Together this is about 600 MB at the busiest moment.
+The limit covers only the part of memory where Node keeps long-lived data. On top of it come Node itself and a short-lived area that Node sizes from the server's memory, up to 192 MB more on a large server; it fills only under heavy load. On the copy of this setup, everything together came to about 600 MB at the busiest moment.
 
 You are over the limit when apps restart by themselves, when the Terminal says `Killed` or `Cannot allocate memory`, or when cPanel's **Resource Usage** shows physical memory faults. Then, in this order:
 
 1. See what uses the memory: 🌐 `ps -u $USER -o pid,rss,args --sort=-rss | head` (the second column is in KB).
 2. There should be one line for the web app (`next-server`) and one for the API (`Passenger NodeApp`). If there are more, press **Stop App** and then **Start App** for each.
-3. Check that both apps have `NODE_OPTIONS` (step 5). Without it the log says `no memory limit`.
+3. Check that both apps have `NODE_OPTIONS` (step 5). Without it the app's log says `no memory limit was given`. In `jobs.log` that line means the cron command lacks `--max-old-space-size=192` (step 7).
 4. Stop Node.js apps in the account that you do not need.
 5. `JavaScript heap out of memory` in a log means the opposite: the limit you set is too low for that app. Raise it in steps of 64.
 

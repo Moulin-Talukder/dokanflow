@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -103,5 +104,35 @@ describe('assertClean', () => {
   ])('refuses %s', (file, content, message) => {
     writeFileSync(join(dir, file), content);
     expect(() => assertClean(dir, ['s3cret'])).toThrow(message);
+  });
+});
+
+describe('oldSpaceLimitMb', () => {
+  const startup = createRequire(import.meta.url)('../templates/startup.cjs') as {
+    oldSpaceLimitMb: (execArgv: string[], nodeOptions: string | undefined) => number | null;
+  };
+  const limit = startup.oldSpaceLimitMb;
+
+  it('reads the command line, as in the cron commands', () => {
+    expect(limit(['--max-old-space-size=192'], undefined)).toBe(192);
+  });
+
+  it('reads NODE_OPTIONS, as set for the apps in cPanel', () => {
+    expect(limit([], '--max-old-space-size=256')).toBe(256);
+    expect(limit([], '--enable-source-maps  --max_old_space_size=320')).toBe(320);
+  });
+
+  it('lets the command line win over NODE_OPTIONS, as Node does', () => {
+    expect(limit(['--max-old-space-size=192'], '--max-old-space-size=256')).toBe(192);
+  });
+
+  it('accepts the value as the next argument', () => {
+    expect(limit(['--max-old-space-size', '200'], undefined)).toBe(200);
+  });
+
+  it('is null when no limit was given', () => {
+    expect(limit([], undefined)).toBeNull();
+    expect(limit(['--trace-deprecation'], '')).toBeNull();
+    expect(limit(['--max-old-space-size=abc'], undefined)).toBeNull();
   });
 });

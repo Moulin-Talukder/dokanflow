@@ -72,7 +72,7 @@ Multi-tenant POS and inventory SaaS for small Bangladeshi retail businesses (dok
 - **Payments at the POS go through `resolveSalePayments`** and credit limits through `checkCreditLimit` (`@dokanflow/shared`). A due always needs a customer; overriding a limit needs `sale:credit-override` and a reason.
 - **Online payments are recorded only by `PaymentsService.confirm`**, after `PaymentProvider.validate` and a match on tran_id, amount and currency. Never trust a redirect or callback body. Provider calls happen outside database transactions.
 - **Callbacks find their intent** through `app.payment_tran_id` (read-only lookup policy), then switch to the intent's tenant context for writes.
-- **Inside a transaction, run queries one after another**, never `Promise.all` on `tx`: they share one connection, and node-postgres 9 rejects concurrent queries on a client.
+- **Inside a transaction, run queries one after another**, never `Promise.all` on `tx`: they share one connection, and node-postgres 9 rejects concurrent queries on a client. Prisma 7.10 itself loads relations in parallel inside a transaction (a deprecation warning on `pg` 8, see docs/DEVELOPMENT.md); recheck before any `pg` 9 or Prisma upgrade.
 - **Provider config:** `PAYMENT_PROVIDER` (`mock` or `sslcommerz`). The SSLCommerz hosts are fixed to the sandbox in code; the mock is refused in production.
 
 ### Code conventions established in the redesign

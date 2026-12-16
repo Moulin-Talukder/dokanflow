@@ -9,7 +9,10 @@ const { DATA_DIR, prepare } = require('./startup.cjs');
 const LOCK_EXPIRES_MS = 15 * 60_000;
 const LOG_MAX_BYTES = 1024 * 1024;
 
-prepare('jobs', { needsSettings: true, heapMb: 192 });
+prepare('jobs', {
+  needsSettings: true,
+  hint: 'Start it with node --max-old-space-size=192 run-jobs.cjs, as in the cron commands (guide, step 7).',
+});
 
 // Two runs at once would be correct but would use twice the memory.
 const lock = join(DATA_DIR, 'jobs.lock');

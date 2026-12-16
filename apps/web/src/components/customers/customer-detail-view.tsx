@@ -332,6 +332,9 @@ function PaymentLinks({ customer }: { customer: Customer }) {
     void queryClient.invalidateQueries({ queryKey: customerKey(session?.tenant.id, 'ledger') });
   }, [succeeded, queryClient, session?.tenant.id]);
 
+  // This installation has online payments turned off, and never had any for this customer.
+  if (links.data && !links.data.available && links.data.items.length === 0) return null;
+
   return (
     <Section
       id="online"
@@ -343,7 +346,7 @@ function PaymentLinks({ customer }: { customer: Customer }) {
       }
       description={t('customers.online.hint')}
     >
-      {customer.balancePoisha >= MIN_ONLINE_PAYMENT_POISHA ? (
+      {links.data?.available && customer.balancePoisha >= MIN_ONLINE_PAYMENT_POISHA ? (
         <form
           className="space-y-4"
           noValidate

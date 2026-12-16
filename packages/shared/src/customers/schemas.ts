@@ -188,7 +188,11 @@ export const paymentIntentSchema = z.object({
 });
 export type PaymentIntent = z.infer<typeof paymentIntentSchema>;
 
-export const paymentIntentListResponseSchema = z.object({ items: z.array(paymentIntentSchema) });
+export const paymentIntentListResponseSchema = z.object({
+  items: z.array(paymentIntentSchema),
+  /** False when this installation has online payments turned off. */
+  available: z.boolean(),
+});
 export type PaymentIntentListResponse = z.infer<typeof paymentIntentListResponseSchema>;
 
 /** Public, minimal view for the payer: what is being paid and to whom. */

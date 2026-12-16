@@ -2,8 +2,8 @@ import { readinessResponseSchema, type ReadinessResponse } from '@dokanflow/shar
 import { ApiRequestError } from './api-error';
 
 /**
- * Fetches API readiness. A 503 still carries a readiness body (with the failing
- * dependency), so both 200 and 503 are parsed rather than treated as errors.
+ * Fetches API readiness. A 503 still carries a readiness body, so both 200 and 503 are
+ * parsed rather than treated as errors.
  */
 export async function fetchReadiness(
   apiUrl: string,

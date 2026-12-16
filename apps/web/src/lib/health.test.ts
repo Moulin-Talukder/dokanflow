@@ -4,15 +4,7 @@ import { ZodError } from 'zod';
 import { ApiRequestError } from './api-error';
 import { fetchReadiness } from './health';
 
-const readiness: ReadinessResponse = {
-  status: 'error',
-  checks: {
-    database: { status: 'up', latencyMs: 2 },
-    redis: { status: 'down', latencyMs: 2000, error: 'timeout' },
-  },
-  uptimeSeconds: 5,
-  timestamp: '2026-11-04T10:00:00.000Z',
-};
+const readiness: ReadinessResponse = { status: 'error' };
 
 function stubFetch(status: number, body: unknown): typeof fetch {
   return vi.fn<typeof fetch>(() => Promise.resolve(Response.json(body, { status })));
@@ -27,7 +19,7 @@ describe('fetchReadiness', () => {
 
   it('parses a 503 readiness body instead of throwing', async () => {
     const result = await fetchReadiness('http://api.test/api', stubFetch(503, readiness));
-    expect(result.checks.redis).toEqual({ status: 'down', latencyMs: 2000, error: 'timeout' });
+    expect(result.status).toBe('error');
   });
 
   it('throws ApiRequestError with the shared error body for other statuses', async () => {
@@ -48,7 +40,7 @@ describe('fetchReadiness', () => {
 
   it('rejects a response that does not match the contract', async () => {
     await expect(
-      fetchReadiness('http://api.test/api', stubFetch(200, { status: 'ok' })),
+      fetchReadiness('http://api.test/api', stubFetch(200, { status: 'degraded' })),
     ).rejects.toBeInstanceOf(ZodError);
   });
 });

@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { ApiExceptionFilter } from './common/api-exception.filter.js';
+import { loggedRequest } from './common/request-log.js';
 import { resolveRequestId } from './common/request-id.js';
 import { AppConfigModule } from './config/config.module.js';
 import type { ApiEnv } from './config/env.js';
@@ -30,11 +31,10 @@ export class AppModule {
           pinoHttp: {
             level: env.LOG_LEVEL,
             genReqId: resolveRequestId,
-            redact: [
-              'req.headers.authorization',
-              'req.headers.cookie',
-              'res.headers["set-cookie"]',
-            ],
+            serializers: {
+              req: loggedRequest,
+              res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
+            },
             // Probes hit health endpoints constantly; don't flood the logs with them.
             autoLogging: { ignore: (req) => req.url?.startsWith('/api/health') ?? false },
             ...(env.NODE_ENV === 'development'

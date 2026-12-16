@@ -20,7 +20,7 @@ pnpm dev                    # web :3000, api :4000, worker
 Then open:
 
 - http://localhost:3000: the web app, showing live API, Postgres and Redis status
-- http://localhost:4000/api/health: readiness (returns 503 if a dependency is down)
+- http://localhost:4000/api/health: readiness (503 if the database or Redis is down; the API's log says which)
 - http://localhost:4000/api/health/live: liveness
 - http://localhost:8025: Mailpit, the inbox for every email sent in development
 - http://localhost:4000/api/docs: Swagger UI (`/api/docs-json` for the raw OpenAPI document)
@@ -62,6 +62,8 @@ The one-shot command runs the scheduler step once, works through every job that 
 */5 * * * * cd /path/to/dokanflow && node apps/worker/dist/once.js >> /path/to/worker.log 2>&1
 ```
 
+With `--if-queued` the command only asks Redis whether a job is waiting, and exits without touching Postgres if none is. Use it for frequent runs between less frequent full ones when the database is billed by the hour, as on Neon (see [DEPLOY_CPANEL.md](DEPLOY_CPANEL.md)).
+
 In this mode a requested PDF or report waits for the next run. The web app waits up to 45 seconds and then asks the user to try again in a minute.
 
 **Retries and failures.** A job is tried `JOB_ATTEMPTS` times (default 5) with a delay that doubles from `JOB_BACKOFF_MS` (default 5 s). Every failed attempt is recorded in `failed_jobs` with its error; `exhausted` means no retry is left and `resolved_at` that a later attempt worked. The table has Row Level Security, so read it as a superuser:
@@ -70,7 +72,7 @@ In this mode a requested PDF or report waits for the next run. The web app waits
 docker compose exec postgres psql -U postgres -d dokanflow -c "SELECT last_failed_at, queue, name, attempts, exhausted, error FROM failed_jobs WHERE resolved_at IS NULL ORDER BY last_failed_at DESC LIMIT 20"
 ```
 
-**Email** goes through SMTP (`SMTP_*`, `EMAIL_FROM`). The defaults reach Mailpit. An email is sent at most once: if the connection breaks after the message was handed over, it is marked `uncertain` in `email_deliveries` and not sent again.
+**Email** goes through SMTP (`SMTP_*`, `EMAIL_FROM`). The defaults reach Mailpit. `EMAIL_ENABLED` is on by default except in production; when it is off, waiting emails are marked `skipped`. An email is sent at most once: if the connection breaks after the message was handed over, it is marked `uncertain` in `email_deliveries` and not sent again.
 
 **Files** are stored under `STORAGE_DIR` (default `var/storage`), which the API and the worker must both reach. To keep them elsewhere, implement `FileStorage` (`packages/server/src/storage.ts`) and provide it in `apps/api/src/jobs/jobs.module.ts` and `apps/worker/src/worker.ts`.
 

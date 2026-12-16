@@ -23,6 +23,12 @@
     "jobs:run-once": "turbo run build --filter=@dokanflow/worker --output-logs=errors-only && pnpm --filter @dokanflow/worker once",
     "db:test:create": "docker compose exec -T postgres psql -U postgres -d postgres -f /opt/dokanflow/test-database.sql",
     "db:test:deploy": "pnpm --filter @dokanflow/db migrate:deploy:test",
+    "cpanel:secrets": "node tools/cpanel/src/secrets.ts",
+    "cpanel:db-setup": "node tools/cpanel/src/db-setup.ts",
+    "cpanel:migrate": "DOKANFLOW_ENV_FILE=$PWD/.env.cpanel pnpm db:deploy",
+    "cpanel:seed": "turbo run build --filter=@dokanflow/api --output-logs=errors-only && DOKANFLOW_ENV_FILE=$PWD/.env.cpanel pnpm --filter @dokanflow/api demo:seed",
+    "cpanel:build": "node tools/cpanel/src/build.ts",
+    "cpanel:check": "turbo run build --filter=@dokanflow/shared --output-logs=errors-only && node tools/cpanel/src/check-live.ts",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down"
   },

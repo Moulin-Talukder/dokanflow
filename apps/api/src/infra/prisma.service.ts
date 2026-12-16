@@ -22,6 +22,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     this.client = createPrismaClient({
       connectionString: config.DATABASE_URL,
       applicationName: 'dokanflow-api',
+      maxConnections: config.DATABASE_POOL_MAX,
     });
   }
 

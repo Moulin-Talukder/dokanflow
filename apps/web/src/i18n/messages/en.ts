@@ -31,10 +31,6 @@ export const en = {
   'status.api': 'API',
   'status.ready': 'ready',
   'status.degraded': 'degraded',
-  'status.up': 'up',
-  'status.down': 'down',
-  'status.database': 'PostgreSQL',
-  'status.redis': 'Redis',
 
   'login.title': 'Log in',
   'login.identifier': 'Email or mobile number',
@@ -615,7 +611,7 @@ export const en = {
   'pdf.download.receipt': 'Download 80 mm PDF',
   'pdf.preparing': 'Preparing…',
   'pdf.failed': 'The PDF could not be made. Please try again.',
-  'pdf.slow': 'The PDF is taking longer than usual. Try again in a minute.',
+  'pdf.slow': 'Your PDF is being prepared. Try again in a few minutes, or print this page.',
 
   'nav.reports': 'Reports',
   'reports.title': 'Daily reports',

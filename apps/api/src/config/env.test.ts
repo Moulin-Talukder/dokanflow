@@ -29,6 +29,31 @@ describe('parseApiEnv', () => {
     });
   });
 
+  describe('a public deployment', () => {
+    const production = {
+      ...valid,
+      NODE_ENV: 'production',
+      JWT_ACCESS_SECRET: 'kQ3v9Zs1Lr8XbN2wTe5YpHc7Ud0Mg4Ja6Fi1Ow8Rx3Vt5Bn9Ky2Lq7Pz0Sm4Gh6D',
+      API_CORS_ORIGINS: 'https://app.example.com',
+      PAYMENT_PROVIDER: 'disabled',
+    };
+
+    it('hides the API docs by default, and trusts no proxy until told to', () => {
+      expect(parseApiEnv(valid).API_DOCS_ENABLED).toBe(true);
+      expect(parseApiEnv(production)).toMatchObject({
+        API_DOCS_ENABLED: false,
+        TRUSTED_PROXY_HOPS: 0,
+        AUTH_COOKIE_SECURE: true,
+      });
+    });
+
+    it('refuses browser origins without https', () => {
+      expect(() =>
+        parseApiEnv({ ...production, API_CORS_ORIGINS: 'http://app.example.com' }),
+      ).toThrow(/API_CORS_ORIGINS: Must be https in production/);
+    });
+  });
+
   describe('payments', () => {
     it('refuses the mock provider in production', () => {
       expect(() =>

@@ -20,8 +20,12 @@ export interface Shop {
 export class WorkerDb {
   private readonly client: PrismaClient;
 
-  constructor(connectionString: string) {
-    this.client = createPrismaClient({ connectionString, applicationName: 'dokanflow-worker' });
+  constructor(connectionString: string, maxConnections?: number) {
+    this.client = createPrismaClient({
+      connectionString,
+      applicationName: 'dokanflow-worker',
+      ...(maxConnections === undefined ? {} : { maxConnections }),
+    });
   }
 
   /** Refuses to start with a role that could bypass Row Level Security. */
@@ -76,6 +80,20 @@ export class WorkerDb {
       ids.push(...memberships.map((m) => m.tenantId));
     }
     return ids;
+  }
+
+  /**
+   * Deletes login sessions that ended before `before`, with their refresh tokens (which
+   * hold IP addresses and browser names). Both are global tables. Ended sessions are kept
+   * until then so that a reused token is still recognised. At most `limit` per call.
+   */
+  async purgeEndedSessions(before: Date, limit = 1_000): Promise<number> {
+    return this.client.$executeRaw`
+      DELETE FROM auth_sessions WHERE id IN (
+        SELECT id FROM auth_sessions
+        WHERE expires_at < ${before} OR revoked_at < ${before}
+        LIMIT ${limit}
+      )`;
   }
 
   async close(): Promise<void> {

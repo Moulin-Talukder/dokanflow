@@ -1,11 +1,12 @@
+import { loadEnvFile } from '@dokanflow/server';
 import { type Logger, pino } from 'pino';
-import { loadRootEnvFile, parseWorkerEnv, type WorkerEnv } from './env.js';
+import { parseWorkerEnv, type WorkerEnv } from './env.js';
 
 /** Reads and checks the configuration, or explains what is wrong and exits. */
 export function bootstrap(): { env: WorkerEnv; logger: Logger } {
-  loadRootEnvFile();
   let env: WorkerEnv;
   try {
+    loadEnvFile();
     env = parseWorkerEnv(process.env);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

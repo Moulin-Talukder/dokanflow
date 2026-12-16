@@ -74,10 +74,17 @@ export function createPrismaClient(options: CreatePrismaClientOptions): PrismaCl
   const adapter = new PrismaPg({
     connectionString: options.connectionString,
     max: options.maxConnections ?? 10,
-    connectionTimeoutMillis: options.connectionTimeoutMs ?? 5_000,
+    connectionTimeoutMillis: options.connectionTimeoutMs ?? 10_000,
+    // Reconnecting costs several round trips to a database in another region.
+    idleTimeoutMillis: 60_000,
     application_name: options.applicationName ?? 'dokanflow',
   });
-  return new PrismaClient({ adapter });
+  return new PrismaClient({
+    adapter,
+    // Above Prisma's defaults (2 s and 5 s): a hosted database that sleeps when idle needs
+    // a moment to wake, and every query in a transaction crosses the network.
+    transactionOptions: { maxWait: 10_000, timeout: 15_000 },
+  });
 }
 
 /**

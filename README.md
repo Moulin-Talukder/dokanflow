@@ -53,4 +53,4 @@ pnpm demo:seed         # the demo shop
 pnpm dev               # web on :3000, API on :4000 (Swagger at /api/docs)
 ```
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for tests and everyday commands, [docs/SCHEMA.md](docs/SCHEMA.md) for the data model and its guarantees, and [docs/ROADMAP.md](docs/ROADMAP.md) for what comes next.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for tests and everyday commands, [docs/SCHEMA.md](docs/SCHEMA.md) for the data model and its guarantees, and [docs/ROADMAP.md](docs/ROADMAP.md) for what comes next. [docs/DEPLOY_CPANEL.md](docs/DEPLOY_CPANEL.md) is a step-by-step guide to putting the demo online on shared cPanel hosting with Neon and Upstash.

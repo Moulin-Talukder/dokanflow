@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { ApiEnv } from '../config/env.js';
 import { RedisService } from '../infra/redis.service.js';
+import { DisabledPaymentProvider } from './disabled.provider.js';
 import { MockPaymentProvider } from './mock.provider.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './payment-provider.js';
 import { PaymentLinksController, PaymentsController } from './payments.controller.js';
@@ -10,6 +11,7 @@ import { SslcommerzSandboxProvider } from './sslcommerz.provider.js';
 
 /** The provider is chosen by PAYMENT_PROVIDER, validated at boot (mock is refused in production). */
 function createProvider(config: ApiEnv, redis: RedisService): PaymentProvider {
+  if (config.PAYMENT_PROVIDER === 'disabled') return new DisabledPaymentProvider();
   if (config.PAYMENT_PROVIDER === 'sslcommerz') {
     const storeId = config.SSLCOMMERZ_STORE_ID;
     const storePassword = config.SSLCOMMERZ_STORE_PASSWORD;

@@ -20,6 +20,17 @@ const apiEnvObjectSchema = z.object({
         .filter((origin) => origin.length > 0),
     )
     .pipe(z.array(originSchema)),
+  /**
+   * How many reverse proxies in front of the API append to X-Forwarded-For. The client IP
+   * (rate limits, sessions) is then the entry the outermost of them added. Headers are
+   * ignored at 0. Too high a number lets clients fake their address; too low gives every
+   * client the proxy's. Behind Apache with Passenger: 1.
+   */
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  /** Serve Swagger at /api/docs. Off by default in production. */
+  API_DOCS_ENABLED: booleanString.optional(),
+  /** Connections in the database pool. */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
   /** Runtime connection. Must use the app_user role, never the schema owner. */
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
@@ -54,10 +65,10 @@ const apiEnvObjectSchema = z.object({
 
   /**
    * Online payment provider. `mock` simulates a gateway locally (refused in
-   * production); `sslcommerz` uses the SSLCommerz sandbox (the provider has no
+   * production); `disabled` turns online payments off; `sslcommerz` uses the SSLCommerz sandbox (the provider has no
    * live mode in this codebase).
    */
-  PAYMENT_PROVIDER: z.enum(['mock', 'sslcommerz']).default('mock'),
+  PAYMENT_PROVIDER: z.enum(['mock', 'sslcommerz', 'disabled']).default('mock'),
   /** SSLCommerz sandbox store credentials. Required when PAYMENT_PROVIDER=sslcommerz. */
   SSLCOMMERZ_STORE_ID: z.string().trim().min(1).optional(),
   SSLCOMMERZ_STORE_PASSWORD: z.string().trim().min(1).optional(),
@@ -84,6 +95,7 @@ export const apiEnvSchema = apiEnvObjectSchema
   .transform((env) => ({
     ...env,
     AUTH_COOKIE_SECURE: env.AUTH_COOKIE_SECURE ?? env.NODE_ENV === 'production',
+    API_DOCS_ENABLED: env.API_DOCS_ENABLED ?? env.NODE_ENV !== 'production',
   }))
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {
@@ -136,6 +148,16 @@ export const apiEnvSchema = apiEnvObjectSchema
         code: 'custom',
         path: ['API_CORS_ORIGINS'],
         message: 'Must list the web app origin in production (needed for CSRF checks)',
+      });
+    }
+    if (
+      env.NODE_ENV === 'production' &&
+      env.API_CORS_ORIGINS.some((origin) => !origin.startsWith('https://'))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['API_CORS_ORIGINS'],
+        message: 'Must be https in production',
       });
     }
   });

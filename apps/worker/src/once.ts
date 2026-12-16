@@ -1,8 +1,12 @@
 /**
  * `pnpm jobs:run-once`: does everything that is due, then exits. For cron. Exits with 1
  * only when it could not run at all; failed jobs are in the log and are retried later.
+ *
+ * `--if-queued`: exits at once, without touching the database, unless a job is waiting.
+ * Meant to run every few minutes between the regular runs.
  */
 import { bootstrap } from './bootstrap.js';
+import { hasQueuedJobs } from './has-queued-jobs.js';
 import { runOnce } from './run-once.js';
 import { createWorkerApp } from './worker.js';
 
@@ -19,6 +23,10 @@ const giveUp = setTimeout(
 giveUp.unref();
 
 try {
+  if (process.argv.includes('--if-queued') && !(await hasQueuedJobs(env))) {
+    logger.debug('Nothing is queued');
+    process.exit(0);
+  }
   const app = await createWorkerApp(env, logger);
   try {
     const result = await runOnce(app, logger, env.RUN_ONCE_MAX_SECONDS);

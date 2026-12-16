@@ -1,6 +1,5 @@
 'use client';
 
-import type { DependencyCheck } from '@dokanflow/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useT } from '@/i18n/i18n';
 import { publicEnv } from '@/lib/env';
@@ -16,31 +15,17 @@ function Dot({ up }: { up: boolean }) {
   );
 }
 
-function DependencyRow({ name, check }: { name: string; check: DependencyCheck }) {
-  const t = useT();
-  return (
-    <li className="flex items-center gap-2">
-      <Dot up={check.status === 'up'} />
-      <span>
-        {name}:{' '}
-        <strong className="font-medium">
-          {check.status === 'up' ? t('status.up') : t('status.down')}
-        </strong>
-      </span>
-      <span className="ml-auto text-muted-foreground tabular-nums">
-        {check.latencyMs} ms{check.error ? `, ${check.error}` : ''}
-      </span>
-    </li>
-  );
-}
-
-/** Live readiness of the API and its dependencies (polled every 15 s). */
+/**
+ * Whether the API is ready. Checked once per visit, and again every minute only while it
+ * is not: an open landing page must not keep a sleeping hosted database awake.
+ */
 export function ApiStatus() {
   const t = useT();
   const { data, error, isPending } = useQuery({
     queryKey: ['health', 'readiness'],
     queryFn: ({ signal }) => fetchReadiness(publicEnv.NEXT_PUBLIC_API_URL, fetch, signal),
-    refetchInterval: 15_000,
+    staleTime: 60_000,
+    refetchInterval: (query) => (query.state.data?.status === 'ok' ? false : 60_000),
   });
 
   return (
@@ -56,19 +41,15 @@ export function ApiStatus() {
           {t('status.unreachable', { url: publicEnv.NEXT_PUBLIC_API_URL })}
         </p>
       ) : (
-        <ul className="space-y-1.5">
-          <li className="flex items-center gap-2">
-            <Dot up={data.status === 'ok'} />
-            <span>
-              {t('status.api')}:{' '}
-              <strong className="font-medium">
-                {data.status === 'ok' ? t('status.ready') : t('status.degraded')}
-              </strong>
-            </span>
-          </li>
-          <DependencyRow name={t('status.database')} check={data.checks.database} />
-          <DependencyRow name={t('status.redis')} check={data.checks.redis} />
-        </ul>
+        <p className="flex items-center gap-2">
+          <Dot up={data.status === 'ok'} />
+          <span>
+            {t('status.api')}:{' '}
+            <strong className="font-medium">
+              {data.status === 'ok' ? t('status.ready') : t('status.degraded')}
+            </strong>
+          </span>
+        </p>
       )}
     </section>
   );

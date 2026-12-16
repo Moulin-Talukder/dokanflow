@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
@@ -16,6 +14,8 @@ const workerEnvObjectSchema = z.object({
   /** Runtime connection (role app_user), as in the API. Never the schema owner. */
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  /** Connections in the database pool. */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(5),
   /** Prefix of the queues' Redis keys. The API must use the same one. */
   QUEUE_PREFIX: z
@@ -32,6 +32,12 @@ const workerEnvObjectSchema = z.object({
   /** Generated files. A relative path starts at the repo root. The API must see it too. */
   STORAGE_DIR: z.string().trim().min(1).default('var/storage'),
 
+  /**
+   * Outgoing email. Off by default in production until email addresses are verified
+   * (docs/ROADMAP.md, finding 18): anyone could register with someone else's address.
+   * While off, emails are marked "skipped" and nothing connects to a mail server.
+   */
+  EMAIL_ENABLED: booleanString.optional(),
   /** SMTP server. Outside production the defaults reach Mailpit (docker compose). */
   SMTP_HOST: optionalText,
   SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(1025),
@@ -52,15 +58,24 @@ const workerEnvObjectSchema = z.object({
 });
 
 export const workerEnvSchema = workerEnvObjectSchema
+  .transform((env) => ({
+    ...env,
+    EMAIL_ENABLED: env.EMAIL_ENABLED ?? env.NODE_ENV !== 'production',
+  }))
   .superRefine((env, ctx) => {
     const require = (key: 'SMTP_HOST' | 'SMTP_PASSWORD', message: string) => {
       ctx.addIssue({ code: 'custom', path: [key], message });
     };
-    if (env.NODE_ENV === 'production' && !env.SMTP_HOST) {
-      require('SMTP_HOST', 'Required in production');
+    const sendsRealEmail = env.NODE_ENV === 'production' && env.EMAIL_ENABLED;
+    if (sendsRealEmail && !env.SMTP_HOST) {
+      require('SMTP_HOST', 'Required in production when EMAIL_ENABLED=true');
     }
-    if (env.NODE_ENV === 'production' && env.EMAIL_FROM.includes('@localhost')) {
-      ctx.addIssue({ code: 'custom', path: ['EMAIL_FROM'], message: 'Required in production' });
+    if (sendsRealEmail && env.EMAIL_FROM.includes('@localhost')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_FROM'],
+        message: 'Required in production when EMAIL_ENABLED=true',
+      });
     }
     if (env.SMTP_USER && !env.SMTP_PASSWORD) {
       require('SMTP_PASSWORD', 'Required when SMTP_USER is set');
@@ -80,13 +95,4 @@ export function parseWorkerEnv(source: NodeJS.ProcessEnv): WorkerEnv {
     throw new Error(`Invalid environment configuration:\n${problems.join('\n')}`);
   }
   return result.data;
-}
-
-/** Loads the repo-root .env for local development. No-op when the file is absent. */
-export function loadRootEnvFile(): void {
-  // Resolves from apps/worker/src or apps/worker/dist to the repo root.
-  const file = fileURLToPath(new URL('../../../.env', import.meta.url));
-  if (existsSync(file)) {
-    process.loadEnvFile(file);
-  }
 }

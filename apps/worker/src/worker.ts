@@ -57,7 +57,7 @@ export async function createWorkerApp(
   logger: Logger,
   overrides: Partial<Pick<JobContext, 'mailer' | 'storage' | 'now'>> = {},
 ): Promise<WorkerApp> {
-  const db = new WorkerDb(env.DATABASE_URL);
+  const db = new WorkerDb(env.DATABASE_URL, env.DATABASE_POOL_MAX);
   let connection: Redis | undefined;
   try {
     await db.connect();
@@ -90,6 +90,7 @@ export async function createWorkerApp(
     settings: {
       webUrl: env.WEB_PUBLIC_URL,
       production: env.NODE_ENV === 'production',
+      emailEnabled: env.EMAIL_ENABLED,
       demoResetHours: env.DEMO_ENABLED ? env.DEMO_RESET_HOURS : null,
     },
   };

@@ -14,6 +14,7 @@ export default defineConfig(
     '**/.next/',
     '**/coverage/',
     '**/.turbo/',
+    'dist-cpanel/',
     'packages/db/src/generated/',
     'apps/web/next-env.d.ts',
   ]),
@@ -48,7 +49,7 @@ export default defineConfig(
 
   // Node code: API, worker, packages and root config files.
   {
-    files: ['apps/api/**', 'apps/worker/**', 'packages/**', '*.{js,ts}'],
+    files: ['apps/api/**', 'apps/worker/**', 'packages/**', 'tools/**', '*.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
 

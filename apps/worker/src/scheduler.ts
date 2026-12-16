@@ -6,6 +6,9 @@ import type { Shop } from './db.js';
 /** Work still "pending" after this long lost its job (e.g. Redis was down), so add it again. */
 const RESCUE_AFTER_MS = 60_000;
 
+/** How long ended login sessions are kept before they are deleted. */
+const SESSION_RETENTION_MS = 7 * 24 * 60 * 60_000;
+
 /**
  * Looks at what should exist by now and adds jobs for what does not: scheduled reports,
  * demo resets, and requests whose job went missing. Postgres is the memory, so it does
@@ -28,6 +31,8 @@ export async function enqueueDueJobs(context: JobContext): Promise<{ shops: numb
     }
   }
   await enqueueDemoReset(context, now);
+  const purged = await db.purgeEndedSessions(new Date(now.getTime() - SESSION_RETENTION_MS));
+  if (purged > 0) logger.info({ purged }, 'Deleted ended login sessions');
   if (errors.length > 0) {
     throw new AggregateError(errors, `Scheduling failed for ${String(errors.length)} shop(s)`);
   }

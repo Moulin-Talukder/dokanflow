@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - tools/*
 
 # Refuse to install on a Node version outside package.json "engines" (the API needs
 # node:crypto argon2, added in Node 24.7; the Nest CLI needs 24.15+).

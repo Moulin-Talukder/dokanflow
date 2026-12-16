@@ -14,6 +14,8 @@ export interface JobContext {
   settings: {
     webUrl: string;
     production: boolean;
+    /** False: emails are marked skipped instead of being sent. */
+    emailEnabled: boolean;
     /** Null unless demo mode is on. */
     demoResetHours: number | null;
   };

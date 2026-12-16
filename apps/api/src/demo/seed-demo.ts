@@ -10,6 +10,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { createPrismaClient } from '@dokanflow/db';
+import { loadEnvFile } from '@dokanflow/server';
 import { DEMO_ACCOUNT } from '@dokanflow/shared';
 import { z } from 'zod';
 import { AppModule } from '../app.module.js';
@@ -18,7 +19,6 @@ import { assertArgon2Available } from '../auth/password-hasher.js';
 import { CategoriesService } from '../catalog/categories.service.js';
 import { ProductsService } from '../catalog/products.service.js';
 import { EnvValidationError, parseApiEnv } from '../config/env.js';
-import { loadRootEnvFile } from '../config/load-env-file.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { PrismaService } from '../infra/prisma.service.js';
 import { StockService } from '../inventory/stock.service.js';
@@ -34,7 +34,7 @@ const seedEnvSchema = z.object({
 
 async function main(): Promise<void> {
   assertArgon2Available();
-  loadRootEnvFile();
+  loadEnvFile();
   const env = parseApiEnv({ ...process.env, LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn' });
   const { MIGRATION_DATABASE_URL } = seedEnvSchema.parse(process.env);
 

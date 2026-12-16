@@ -45,8 +45,14 @@ describe('parseWorkerEnv', () => {
     expect(() => parseWorkerEnv({ ...base, DEMO_RESET_HOURS: '0' })).toThrow(/DEMO_RESET_HOURS/);
   });
 
-  it('needs a real mail server and sender in production', () => {
-    const production = { ...base, NODE_ENV: 'production' };
+  it('turns email off by default in production only', () => {
+    expect(parseWorkerEnv(base).EMAIL_ENABLED).toBe(true);
+    // No mail settings are needed while email is off.
+    expect(parseWorkerEnv({ ...base, NODE_ENV: 'production' }).EMAIL_ENABLED).toBe(false);
+  });
+
+  it('needs a real mail server and sender to send email in production', () => {
+    const production = { ...base, NODE_ENV: 'production', EMAIL_ENABLED: 'true' };
     expect(() => parseWorkerEnv(production)).toThrow(/SMTP_HOST[\s\S]*EMAIL_FROM/);
     expect(() =>
       parseWorkerEnv({

@@ -56,6 +56,10 @@ export const emailHandler: JobHandler = {
       return { skipped: 'uncertain' };
     }
 
+    if (!settings.emailEnabled) {
+      await finish('skipped', 'Outgoing email is turned off');
+      return { skipped: 'email off' };
+    }
     const to = claim.owner?.user.email;
     if (!to) {
       await finish('skipped', 'The recipient no longer owns this shop');

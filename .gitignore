@@ -20,3 +20,6 @@ packages/db/src/generated/
 
 # Generated files (STORAGE_DIR)
 var/
+
+# Deployment bundles (pnpm cpanel:build); server.env has secrets
+dist-cpanel/

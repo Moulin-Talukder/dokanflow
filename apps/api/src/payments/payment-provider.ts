@@ -3,7 +3,7 @@
  * what a confirmed payment does (the due payment and ledger entry) is decided by
  * PaymentsService, which never trusts a redirect or callback without validate().
  */
-export type PaymentProviderName = 'mock' | 'sslcommerz';
+export type PaymentProviderName = 'mock' | 'sslcommerz' | 'disabled';
 
 export interface CreateSessionInput {
   /** Our transaction id; the provider echoes it back. */

@@ -85,8 +85,14 @@ describe('row level security', () => {
         await tx.branch.deleteMany({ where: { tenantId: seed.tenantId } });
       });
     }
-    await app.user.deleteMany({ where: { id: { in: [a.ownerId, b.ownerId, sharedUserId] } } });
-    await app.tenant.deleteMany({ where: { id: { in: [a.tenantId, b.tenantId] } } });
+    // The runtime role may not delete accounts or shops; the owner role may.
+    const owner = createPrismaClient({
+      connectionString: testTargets.migrationDatabaseUrl,
+      maxConnections: 1,
+    });
+    await owner.user.deleteMany({ where: { id: { in: [a.ownerId, b.ownerId, sharedUserId] } } });
+    await owner.tenant.deleteMany({ where: { id: { in: [a.tenantId, b.tenantId] } } });
+    await owner.$disconnect();
     await Promise.all([app.$disconnect(), singleConnection.$disconnect()]);
   });
 
@@ -111,6 +117,24 @@ describe('row level security', () => {
       });
       expect(row.policies, `${row.table} policies`).toBeGreaterThan(0);
     }
+  });
+
+  it('gives the runtime role only the writes it needs on the global tables', async () => {
+    const id = a.ownerId;
+    await expect(
+      app.tenant.update({ where: { id: a.tenantId }, data: { name: 'Taken over' } }),
+    ).rejects.toThrow(/permission denied/i);
+    await expect(app.tenant.delete({ where: { id: a.tenantId } })).rejects.toThrow(
+      /permission denied/i,
+    );
+    await expect(app.user.delete({ where: { id } })).rejects.toThrow(/permission denied/i);
+    for (const data of [{ email: `other-${run}@test.local` }, { isDemo: true }, { name: 'X' }]) {
+      await expect(app.user.update({ where: { id }, data })).rejects.toThrow(/permission denied/i);
+    }
+    // What the API does change: passwords and the last shop used.
+    await expect(
+      app.user.update({ where: { id }, data: { passwordHash: 'y', lastTenantId: a.tenantId } }),
+    ).resolves.toMatchObject({ id });
   });
 
   it('shows no tenant rows when no context is set', async () => {

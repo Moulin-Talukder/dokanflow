@@ -1,0 +1,25 @@
+{
+  "name": "@dokanflow/cpanel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds and checks the cPanel deployment (docs/DEPLOY_CPANEL.md). Its dependencies are what the server bundle contains.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dokanflow/api": "workspace:*",
+    "@dokanflow/worker": "workspace:*"
+  },
+  "devDependencies": {
+    "@dokanflow/shared": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "^8.15.0",
+    "@vercel/nft": "^1.11.22",
+    "pg": "^8.23.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

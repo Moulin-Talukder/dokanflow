@@ -29,7 +29,7 @@ function assertUuidOrNull(value: string | null, field: keyof DbContext): void {
 
 export interface WithDbContextOptions {
   isolationLevel?: Prisma.TransactionIsolationLevel;
-  /** Max time the whole transaction may take, in ms (Prisma default: 5000). */
+  /** Max time the whole transaction may take, in ms (default: 15000, see createPrismaClient). */
   timeout?: number;
 }
 

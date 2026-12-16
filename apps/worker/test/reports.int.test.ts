@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { dailyReportSummarySchema } from '@dokanflow/shared';
 import { SMTPServer } from 'smtp-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EmailSendError, SmtpMailer } from '../src/email/mailer.js';
+import { hasQueuedJobs } from '../src/has-queued-jobs.js';
 import { runOnce } from '../src/run-once.js';
 import { enqueueDueJobs } from '../src/scheduler.js';
 import { Harness, type Shop, waitFor } from './harness.js';
@@ -317,6 +319,66 @@ describe('reports, emails and the one-shot mode (integration)', () => {
     await Promise.all([runOnce(a, silent, 30), runOnce(b, silent, 30)]);
     await Promise.all([a.close(), b.close()]);
     expect(own.mailer.sent).toHaveLength(1);
+    await own.close();
+  });
+
+  it('marks emails skipped while email is turned off, and sends none', async () => {
+    const own = await Harness.create({ EMAIL_ENABLED: 'false' }, { now: () => now });
+    const shop = await own.createShop('Quiet mail');
+    await own.createSale(shop, new Date('2026-12-10T05:00:00Z'));
+    const app = await own.newApp({ now: () => now });
+    expect(await runOnce(app, silent, 30)).toEqual({ drained: true, failures: 0 });
+    await app.close();
+    expect(own.mailer.sent).toHaveLength(0);
+    const emails = await own.inShop(shop, (tx) => tx.emailDelivery.findMany());
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({ status: 'skipped', error: 'Outgoing email is turned off' });
+    await own.close();
+  });
+
+  it('sees queued jobs without opening the database', async () => {
+    const own = await Harness.create();
+    expect(await hasQueuedJobs(own.env)).toBe(false);
+    const shop = await own.createShop('Queued');
+    const sale = await own.createSale(shop, new Date('2026-12-10T05:00:00Z'));
+    const { job } = await own.requestPdf(shop, sale);
+    await own.app.context.queues.addInvoicePdf(job);
+    expect(await hasQueuedJobs(own.env)).toBe(true);
+    await own.close();
+  });
+
+  it('deletes login sessions a week after they ended, and keeps the others', async () => {
+    const own = await Harness.create();
+    const shop = await own.createShop('Sessions');
+    const day = 24 * 60 * 60_000;
+    const at = (days: number) => new Date(Date.now() + days * day);
+    const session = (expiresAt: Date, revokedAt: Date | null = null) =>
+      own.prisma.authSession.create({
+        data: {
+          id: randomUUID(),
+          userId: shop.ownerId,
+          createdAt: at(-40),
+          expiresAt,
+          revokedAt,
+          refreshTokens: {
+            create: {
+              userId: shop.ownerId,
+              tenantId: shop.tenantId,
+              tokenHash: randomUUID(),
+              expiresAt,
+              ip: '203.0.113.1',
+            },
+          },
+        },
+      });
+    await session(at(-8));
+    await session(at(20), at(-8));
+    const kept = [await session(at(-6)), await session(at(20), at(-1)), await session(at(20))];
+    await enqueueDueJobs(own.app.context);
+    const where = { userId: shop.ownerId };
+    const left = await own.prisma.authSession.findMany({ where });
+    expect(left.map((s) => s.id).sort()).toEqual(kept.map((s) => s.id).sort());
+    expect(await own.prisma.refreshToken.count({ where })).toBe(3);
     await own.close();
   });
 

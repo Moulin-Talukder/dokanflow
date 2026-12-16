@@ -22,12 +22,10 @@ describe('API (integration)', () => {
     expect(res.body).toEqual({ status: 'ok' });
   });
 
-  it('GET /api/health reports Postgres and Redis as up', async () => {
+  it('GET /api/health says it is ready, and nothing about the servers behind it', async () => {
     const res = await request(server).get('/api/health').expect(200);
-    const body = readinessResponseSchema.parse(res.body);
-    expect(body.status).toBe('ok');
-    expect(body.checks.database.status).toBe('up');
-    expect(body.checks.redis.status).toBe('up');
+    expect(readinessResponseSchema.parse(res.body).status).toBe('ok');
+    expect(res.body).toEqual({ status: 'ok' });
   });
 
   it('generates a request id, or propagates a safe incoming one', async () => {
@@ -62,6 +60,7 @@ describe('API (integration)', () => {
     const res = await request(server).get('/api/health/live');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['cache-control']).toBe('no-store');
   });
 
   it('serves the OpenAPI document with the health endpoints', async () => {

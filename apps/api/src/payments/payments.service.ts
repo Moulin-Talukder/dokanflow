@@ -145,6 +145,9 @@ export class PaymentsService {
     customerId: string,
     input: CreatePaymentLinkRequest,
   ): Promise<PaymentIntent> {
+    if (this.provider.name === 'disabled') {
+      throw new ApiHttpException(503, 'SERVICE_UNAVAILABLE', 'Online payments are turned off');
+    }
     const context = await withDbContext(this.prisma.client, auth, async (tx) => {
       const customer = await tx.customer.findUnique({
         where: { id: customerId },
@@ -219,7 +222,10 @@ export class PaymentsService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 20,
       });
-      return { items: rows.map(toPaymentIntent) };
+      return {
+        items: rows.map(toPaymentIntent),
+        available: this.provider.name !== 'disabled',
+      };
     });
   }
 

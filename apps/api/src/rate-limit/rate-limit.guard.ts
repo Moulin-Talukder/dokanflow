@@ -37,6 +37,7 @@ function digest(value: string): string {
 export class RateLimitGuard implements CanActivate {
   private readonly logger = new Logger(RateLimitGuard.name);
   private lastFailureLoggedAt = 0;
+  private warnedAboutProxy = false;
   private readonly cookieName: string;
 
   constructor(
@@ -66,6 +67,7 @@ export class RateLimitGuard implements CanActivate {
     const cookie = readRefreshCookie(req, this.cookieName);
     const identifier = policy.identifier(req, cookie.status === 'ok' ? cookie.token : undefined);
 
+    this.checkClientIp(req.ip);
     const checks: { key: string; limit: number }[] = [
       { key: `${prefix}:ip:${req.ip ?? 'unknown'}`, limit: policy.perIp * scale },
     ];
@@ -88,9 +90,21 @@ export class RateLimitGuard implements CanActivate {
     if (exceeded.length > 0) {
       const retryAfter = Math.max(1, ...exceeded.map((hit) => Math.ceil(hit.ttlMs / 1000)));
       res.setHeader('Retry-After', String(retryAfter));
+      this.logger.warn({ event: 'rate_limited', policy: name, ip: req.ip ?? null }, 'Rate limited');
       throw new ApiHttpException(429, 'TOO_MANY_REQUESTS', 'Too many attempts, try again later');
     }
     return true;
+  }
+
+  /** Without the real address every visitor shares one limit, so say so in the log. */
+  private checkClientIp(ip: string | undefined): void {
+    if (this.config.NODE_ENV !== 'production' || this.warnedAboutProxy) return;
+    if (ip === undefined || ip === '::1' || /^(::ffff:)?127\./.test(ip)) {
+      this.warnedAboutProxy = true;
+      this.logger.warn(
+        `Client IPs are not visible (got ${ip ?? 'none'}); check TRUSTED_PROXY_HOPS`,
+      );
+    }
   }
 
   private logFailure(error: unknown): void {

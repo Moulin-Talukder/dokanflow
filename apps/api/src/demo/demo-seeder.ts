@@ -366,6 +366,10 @@ export class DemoSeeder {
     const byKey = new Map(options.products.map((p) => [p.key, p]));
 
     for (const [index, event] of plan.entries()) {
+      // Against a database in another region this takes minutes, so show that it moves.
+      if (index % 50 === 0) {
+        this.logger.log(`Trading: ${String(index)} of ${String(plan.length)} events`);
+      }
       const when = options.at(event.at);
       if (event.kind === 'restock') {
         for (const p of options.products) {

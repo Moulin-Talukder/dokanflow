@@ -3,10 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'prisma/config';
 
 // Prisma 7 does not load .env files. Load the repo-root .env for local development;
-// CI and production provide real environment variables instead.
-const rootEnvFile = fileURLToPath(new URL('../../.env', import.meta.url));
-if (existsSync(rootEnvFile)) {
-  process.loadEnvFile(rootEnvFile);
+// CI provides real environment variables instead, and the deployment scripts name their
+// own file in DOKANFLOW_ENV_FILE.
+const envFile =
+  process.env.DOKANFLOW_ENV_FILE ?? fileURLToPath(new URL('../../.env', import.meta.url));
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
+} else if (process.env.DOKANFLOW_ENV_FILE) {
+  throw new Error(`DOKANFLOW_ENV_FILE does not exist: ${envFile}`);
 }
 
 /**

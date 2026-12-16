@@ -54,6 +54,17 @@ Each phase is done when lint, type-check and tests pass, and the phase can be de
 - Added in this phase: daily reports page and settings, demo shop reset, one-shot mode for cron
 - Deferred: reminders to customers about their dues (needs a channel customers use, such as SMS)
 
+## Public demo on cPanel (between phases 6 and 7)
+
+- Self-contained bundles for Passenger, cron jobs, Neon and Upstash: see [DEPLOY_CPANEL.md](DEPLOY_CPANEL.md)
+- Findings of the Phase 2 security review fixed here:
+  - Web security headers, with a Content-Security-Policy (8, except inline scripts)
+  - `app_user` can no longer change or delete shops, delete accounts, or change an account's email, phone or demo flag (9, except password hashes)
+  - Ended login sessions are deleted after a week, with their IPs and user agents (15)
+  - Swagger is off in production, and `/api/health` says only whether the API is ready (17)
+  - The client IP comes from the trusted proxy only (22)
+  - Failed logins, rate-limit hits and refresh-token reuse are logged (23, except the audit log)
+
 ## Phase 7: Dashboard, cache, rate limiting and audit logs
 
 - Dashboard: sales today and this month, top products, low stock, total dues
@@ -64,10 +75,9 @@ Each phase is done when lint, type-check and tests pass, and the phase can be de
 - Deferred from the Phase 2 security review:
   - **Account enumeration (7):** registration and staff creation return 409 for an existing email or phone, so anyone can probe whether an account exists. Return a neutral response (or verify ownership first) and rely on rate limits.
   - **Temporary passwords never expire (14):** add an expiry (e.g. 72 hours) after which the owner must issue a new one.
-  - **Session and refresh-token retention (15):** purge expired and revoked `auth_sessions` and `refresh_tokens` (with their IPs and user agents) on a schedule.
   - **Strict reuse detection on lost responses (16):** a client retry after a lost refresh response looks like reuse and ends the session. Consider a short grace window that returns the already-issued successor instead.
   - **Self-read policy in tenant-scoped queries (21):** while `app.user_id` is set, memberships queries also see the user's own memberships in other shops; a query that forgets its tenant filter mixes them in. Set `app.user_id` only where the self-read is needed, or scope the policy to requests without a tenant context.
-  - **Failed-login and security-event logging (23):** record failed logins, rate-limit hits and refresh-token reuse in `audit_logs` (or a security log) for monitoring.
+  - **Security events in `audit_logs` (23, rest):** failed logins, rate-limit hits and refresh-token reuse are in the API's log; record them in the audit log too.
 
 ## Phase 8: Testing, deployment and README
 
@@ -76,8 +86,6 @@ Each phase is done when lint, type-check and tests pass, and the phase can be de
 - Seed and demo data
 - README: architecture diagram, setup, design decisions (RLS, locking, idempotency), screenshots
 - Deferred from the Phase 2 security review:
-  - **Web security headers (8):** add a Content-Security-Policy, `frame-ancestors 'none'`, `Referrer-Policy` and related headers to the Next.js app; keeping the access token in memory depends on XSS resistance.
-  - **Database-level protection for global tables (9):** `app_user` can read every `password_hash` and update any `tenants` row. Consider column privileges, a separate credentials table, or RLS with a narrow login function.
-  - **Public Swagger and health detail (17):** disable or protect `/api/docs` in production, and reduce `/api/health` to a status for public callers.
-  - **Email verification (18):** verify email ownership at registration, so nobody can squat another person's email.
-  - **Proxy-aware client IPs (22):** configure Express `trust proxy` for the deployment, so sessions and per-IP rate limits see the real client IP rather than the proxy's.
+  - **Strict script policy (8, rest):** the Content-Security-Policy still allows inline scripts, because Next.js puts page data in them and the pages are prebuilt. Use nonces (and accept rendering on every request) or hashes.
+  - **Password hashes (9, rest):** `app_user` can still read and write every `password_hash`. Consider a separate credentials table or a narrow login function.
+  - **Email verification (18):** verify email ownership at registration, so nobody can squat another person's email. Outgoing email stays off in production until then (`EMAIL_ENABLED`).

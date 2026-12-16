@@ -2,34 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { apiErrorSchema, readinessResponseSchema } from '../index.js';
 
 describe('readinessResponseSchema', () => {
-  const valid = {
-    status: 'ok',
-    checks: {
-      database: { status: 'up', latencyMs: 3 },
-      redis: { status: 'down', latencyMs: 1000, error: 'timeout' },
-    },
-    uptimeSeconds: 12,
-    timestamp: '2026-11-04T10:00:00.000Z',
-  };
-
-  it('accepts a well-formed response', () => {
-    expect(readinessResponseSchema.parse(valid)).toEqual(valid);
+  it('accepts a status and drops anything else', () => {
+    expect(readinessResponseSchema.parse({ status: 'ok', checks: { database: 'up' } })).toEqual({
+      status: 'ok',
+    });
   });
 
-  it('rejects an unknown dependency status', () => {
-    const result = readinessResponseSchema.safeParse({
-      ...valid,
-      checks: { ...valid.checks, database: { status: 'degraded', latencyMs: 1 } },
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects fractional latency', () => {
-    const result = readinessResponseSchema.safeParse({
-      ...valid,
-      checks: { ...valid.checks, database: { status: 'up', latencyMs: 1.5 } },
-    });
-    expect(result.success).toBe(false);
+  it('rejects an unknown status', () => {
+    expect(readinessResponseSchema.safeParse({ status: 'degraded' }).success).toBe(false);
   });
 });
 

@@ -1,66 +1,57 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { DependencyCheck, ReadinessResponse } from '@dokanflow/shared';
+import type { ReadinessResponse } from '@dokanflow/shared';
 import { PrismaService } from '../infra/prisma.service.js';
 import { RedisService } from '../infra/redis.service.js';
 
-export const DEPENDENCY_TIMEOUT_MS = 2_000;
-
-class DependencyTimeoutError extends Error {
-  constructor() {
-    super('timeout');
-  }
-}
+/** Long enough for a hosted database to wake from sleep. */
+export const DEPENDENCY_TIMEOUT_MS = 8_000;
+/** The endpoint is public, so a flood of calls must not become a flood of queries. */
+export const READINESS_CACHE_MS = 10_000;
 
 @Injectable()
 export class HealthService {
   private readonly logger = new Logger(HealthService.name);
+  private last: { at: number; result: Promise<ReadinessResponse> } | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
   ) {}
 
-  async readiness(): Promise<ReadinessResponse> {
-    const [database, redis] = await Promise.all([
-      this.check('database', () => this.prisma.ping()),
-      this.check('redis', () => this.redis.ping()),
-    ]);
-    const healthy = database.status === 'up' && redis.status === 'up';
-    return {
-      status: healthy ? 'ok' : 'error',
-      checks: { database, redis },
-      uptimeSeconds: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
-    };
+  /** Whether the API can do its work. Which dependency failed, and why, is only logged. */
+  readiness(): Promise<ReadinessResponse> {
+    const now = Date.now();
+    if (!this.last || now - this.last.at >= READINESS_CACHE_MS) {
+      this.last = { at: now, result: this.check() };
+    }
+    return this.last.result;
   }
 
-  private async check(name: string, probe: () => Promise<void>): Promise<DependencyCheck> {
-    const startedAt = performance.now();
+  private async check(): Promise<ReadinessResponse> {
+    const up = await Promise.all([
+      this.isUp('database', () => this.prisma.ping()),
+      this.isUp('redis', () => this.redis.ping()),
+    ]);
+    return { status: up.every(Boolean) ? 'ok' : 'error' };
+  }
+
+  private async isUp(name: string, probe: () => Promise<void>): Promise<boolean> {
     let timer: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
         probe(),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
-            reject(new DependencyTimeoutError());
+            reject(new Error('timeout'));
           }, DEPENDENCY_TIMEOUT_MS);
         }),
       ]);
-      return { status: 'up', latencyMs: elapsedMs(startedAt) };
+      return true;
     } catch (error) {
-      // Details stay in the server log. The public response only says what kind of failure.
       this.logger.warn({ err: error }, `Health check failed: ${name}`);
-      return {
-        status: 'down',
-        latencyMs: elapsedMs(startedAt),
-        error: error instanceof DependencyTimeoutError ? 'timeout' : 'unavailable',
-      };
+      return false;
     } finally {
       clearTimeout(timer);
     }
   }
-}
-
-function elapsedMs(startedAt: number): number {
-  return Math.max(0, Math.round(performance.now() - startedAt));
 }

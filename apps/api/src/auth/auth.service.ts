@@ -108,6 +108,16 @@ export class AuthService {
       ? await this.passwords.verify(input.password, user.passwordHash)
       : await this.passwords.verifyDummy(input.password);
     if (!user || !passwordOk || user.status !== 'active') {
+      // Never the identifier: people type passwords into that field by mistake.
+      this.logger.warn(
+        {
+          event: 'login_failed',
+          reason: !user ? 'unknown_account' : !passwordOk ? 'wrong_password' : 'disabled_account',
+          userId: user?.id ?? null,
+          ip: meta.ip,
+        },
+        'Login failed',
+      );
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -144,7 +154,12 @@ export class AuthService {
     const result = await this.refreshTokens.rotate(requireRefreshToken(cookie), meta);
     if (result.status === 'reused') {
       this.logger.warn(
-        { userId: result.userId, sessionId: result.sessionId },
+        {
+          event: 'refresh_token_reused',
+          userId: result.userId,
+          sessionId: result.sessionId,
+          ip: meta.ip,
+        },
         'Refresh token reuse detected; session revoked',
       );
     }

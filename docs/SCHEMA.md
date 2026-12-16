@@ -31,6 +31,8 @@ This is the planned schema. Each roadmap phase adds only the tables it needs. Th
 
 Because `app_user` neither owns the tables nor has `BYPASSRLS`, RLS policies always apply to it. `FORCE ROW LEVEL SECURITY` also covers any future owner-role access. The API refuses to start if `DATABASE_URL` connects as a role that can bypass RLS.
 
+The global tables have no RLS, so `app_user` gets only the writes it needs there: it cannot update or delete `tenants`, cannot delete `users`, and may update only the password, session and shop-link columns of `users`.
+
 ## Row Level Security context
 
 Every tenant-scoped query runs inside a transaction that first calls:

@@ -53,10 +53,16 @@ describe('demo account (integration)', () => {
   /** A fresh owner turned into a demo account (the seed sets the same flag). */
   async function demoOwner() {
     const owner = await registerOwner(server, 'demo');
-    await prisma.client.user.update({
+    // Only the schema owner can set the flag, as the seed does.
+    const admin = createPrismaClient({
+      connectionString: resolveIntegrationTestTargets(process.env).migrationDatabaseUrl,
+      maxConnections: 1,
+    });
+    await admin.user.update({
       where: { id: owner.body.session.user.id },
       data: { isDemo: true },
     });
+    await admin.$disconnect();
     return owner;
   }
 

@@ -93,6 +93,16 @@ Multi-tenant POS and inventory SaaS for small Bangladeshi retail businesses (dok
 - **Files** go through `FileStorage` with a key fixed by their content's identity.
 - **New tables with shop data** must be cleared in `app_clear_demo_shop()`, and added to the snapshot (`packages/server/src/demo-snapshot.ts`) if the demo seed fills them.
 
+### Code conventions established for the public demo
+
+- **Deployment** is cPanel with Passenger, Neon and Upstash: [docs/DEPLOY_CPANEL.md](docs/DEPLOY_CPANEL.md). Bundles are built locally by `tools/cpanel` (`pnpm cpanel:*`). Keep production dependencies free of native modules; the build refuses them.
+- **The database is reached through a transaction-mode pooler.** Use no session state (`SET` without `LOCAL`, session advisory locks, `LISTEN`); only migrations use the direct address.
+- **Settings files** are loaded with `loadEnvFile()` (`@dokanflow/server`). `.env.cpanel` and `dist-cpanel/` hold real secrets and are ignored by git.
+- **Client IPs** come from `req.ip` only (`TRUSTED_PROXY_HOPS`). Never read `X-Forwarded-For` or another header.
+- **Request logs** use the allow-list serializer in `apps/api/src/common/request-log.ts`. Never log all headers: Passenger passes environment variables in one.
+- **`app_user` has column-level UPDATE on `users` and none on `tenants`.** A feature that must write another column needs a migration granting it.
+- **Redis commands and database wake-ups are limited** by the free plans: avoid polling, in the browser too.
+
 ## Core rules (non-negotiable)
 
 1. **Strict TypeScript.** `strict: true` everywhere, no `any`. Use `unknown` and narrow it.
